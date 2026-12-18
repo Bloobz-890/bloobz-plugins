@@ -77,3 +77,8 @@ New sources only need a new file in `plugins/` and a line in `repo.json`; the ap
 - Settings fields accept the spec names: `label`, `type:'select'` with `{ value, label }` options, `default`, and the types `text`, `password`, `toggle`. Read values with `BZ.pref(pluginId, key, default)`.
 - `home()` may return `hasMore: true` (or `more: true`).
 - The Plugin test screen has an App test button that checks all of this on the phone and prints one log.
+
+## Seasons, audio, subtitles (already supported by the app)
+- Episodes may carry `season` (`{ id, number, title, season: 1 }`). With more than one season the episode list shows a Season button.
+- A stream's `subs` list adds subtitle choices; `type:'dash'` carries separate audio languages.
+- Extractors (`EXT.resolve`): Megacloud-family players, Abyss and other script-built players are read by watching the hidden browser play them (`EXT.sniff`), so no key has to be chased. Google Drive links work through `EXT.gdrive`. HubCloud is not supported yet.
