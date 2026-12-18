@@ -17,3 +17,9 @@ Per plugin (app 5.83 and newer)
 - Each plugin id has its own lists. The app shows only the lists of the plugin that is selected; a plugin with no entry shows no custom rows.
 - Custom rows show only titles the plugin has (checked by searching the plugin, remembered for a day). A row needs 4 titles to appear.
 - Use 30 to 40 titles per list so every plugin finds enough matches.
+
+Featured collections (app 5.85 and newer)
+  "collections": [ { "n": "The Best\nIsekai Anime", "t": ["Re:Zero", "Overlord", ...] }, ... ]
+- Shared by every plugin. "\n" in the name starts the second line of the card.
+- The Featured row shows up to 10 collections in this order. A collection appears for a plugin when at least 3 of its titles are found there (Home first, then a quiet search, remembered for a day).
+- Without this key the app uses the collections built into it.
