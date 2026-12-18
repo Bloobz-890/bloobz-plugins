@@ -10,3 +10,10 @@ Format
 - If the plugin's Home lists contain the show, its own card and poster are used. Otherwise the card shows just the title and searches the plugin when tapped.
 - At least 3 shows per row, up to 40 shows per row, up to 12 rows.
 - Where to put it: in your GitHub repo, for example bloobz-repo/rows.json. The app link is https://raw.githubusercontent.com/<account>/<repo>/<branch>/rows.json
+
+
+Per plugin (app 5.83 and newer)
+  {"plugins":{"anikoto":[{"id":"toprated","title":"Top Rated","shows":[...]},{"id":"hiddengems",...},{"id":"classics",...}]}}
+- Each plugin id has its own lists. The app shows only the lists of the plugin that is selected; a plugin with no entry shows no custom rows.
+- Custom rows show only titles the plugin has (checked by searching the plugin, remembered for a day). A row needs 4 titles to appear.
+- Use 30 to 40 titles per list so every plugin finds enough matches.
