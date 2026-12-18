@@ -1,0 +1,19 @@
+{
+  "name": "BlooBZ Plugins",
+  "description": "Plugins tested one by one on a real phone.",
+  "version": 1,
+  "plugins": [
+    {
+      "id": "anikoto",
+      "name": "Anikoto",
+      "description": "Anikoto.cz, SUB and DUB, M3U8",
+      "lang": "en",
+      "version": 11,
+      "status": "stable",
+      "url": "plugins/anikoto.js",
+      "category": [
+        "anime"
+      ]
+    }
+  ]
+}

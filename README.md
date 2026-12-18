@@ -1,0 +1,19 @@
+# BlooBZ Plugins
+
+Provider plugins for the BlooBZ app, added one at a time. A plugin is listed here only after it passed the app's **Plugin test** on a real phone (Load, Home, Search, Details, Streams).
+
+In the app: Settings > Repositories > the link to this repo's `repo.json`:
+`https://raw.githubusercontent.com/Bloobz-890/bloobz-plugins/main/repo.json`
+
+## Status
+
+| Plugin | Status | Notes |
+|---|---|---|
+| Anikoto | works | API based, no site check |
+
+Plugins are added to the table only after a phone test log with every step OK.
+
+## Rules for every plugin
+- The page never shows a human check to the user. If a site asks for one, the app passes it quietly in a hidden browser (`BZ.web` / `BZ.browse`); a plugin that cannot work that way is not added.
+- Shared video hosts live in `lib/extractors.js` (Dailymotion, ok.ru, Rumble, VK, Doodstream, Streamtape, Voe, StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Emturbovid, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload). Edit it, then run `python3 build.py` to copy it into every plugin.
+- Plugin format: `PLUGIN_FORMAT.md`.
