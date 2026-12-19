@@ -18,3 +18,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 - Shared video hosts live in `lib/extractors.js` (Dailymotion, ok.ru, Rumble, VK, Doodstream, Streamtape, Voe, StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Emturbovid, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload). Edit it, then run `python3 build.py` to copy it into every plugin.
 - Plugin format: `PLUGIN_FORMAT.md`.
 | Animexin | v36 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
+
+## Featured collections
+
+`featured.json` holds the Featured cards on Home. `plugins.<plugin id>` is that plugin's own list; `"*"` is used by any plugin with no list of its own. Names use `\n` for a line break and carry no numbers ("The Best\nAction Anime"). A card only shows when at least 3 of its titles are found in the selected plugin.
