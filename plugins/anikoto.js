@@ -337,12 +337,14 @@ const HLSQ = (() => {
 
   /* rows the plugin declares itself (like CloudStream's mainPage): each is a list address (first one that works wins) */
   const HOME_ROWS = [
-    ['Trending', /trend/i, ['/filter?sort=trending', '/trending']],
-    ['Recently updated', /recent|latest|updated/i, ['/filter?sort=recently_updated', '/recently-updated']],
-    ['New releases', /new/i, ['/filter?sort=recently_added', '/new-release']],
-    ['Most watched', /popular|watched|viewed/i, ['/filter?sort=most_watched', '/most-popular']],
-    ['Top rated', /top|rated|score/i, ['/filter?sort=scores', '/top-rated']],
-    ['Movies', /movie|film/i, ['/filter?type[]=movie&sort=recently_updated', '/movie']]
+    ['Latest updated', /^(latest )?updated?$|recent/i, ['/updated', '/filter?sort=recently_updated']],
+    ['Latest added', /^(latest )?added$|^new/i, ['/added', '/filter?sort=recently_added']],
+    ['Most viewed', /popular|viewed|watched/i, ['/popular', '/filter?sort=most_viewed']],
+    ['Top rated', /^score$|top|rated/i, ['/filter?sort=score']],
+    ['Upcoming', /upcoming/i, ['/upcoming']],
+    ['Ongoing', /ongoing|airing/i, ['/ongoing']],
+    ['Completed', /completed|finished/i, ['/completed']],
+    ['Movies', /movie|film/i, ['/filter?type[]=movie', '/movie']]
   ];
   const sigOf = it => it.slice(0, 6).map(i => i.id).join(',');
   async function declaredRow(name, rx, urls, nav, plain) {
@@ -386,8 +388,10 @@ const HLSQ = (() => {
       if (pr.status === 200) {
         plain = sigOf(parseList(pr.body));
         const fd = BZ.html(pr.body);
-        qa(fd, 'select[name="sort"] option, select[name="order"] option, [data-sort], a[href*="sort="]').forEach(o => {
+        qa(fd, 'select[name="sort"] option, select[name="order"] option, input[name="sort"], [data-sort], a[href*="sort="]').forEach(o => {
           let v = o.getAttribute('value') || o.getAttribute('data-sort') || '', t = tx(o);
+          if (!t && o.parentElement) { t = tx(o.parentElement); }
+          if (!t && o.id) { const lb = q1(fd, 'label[for="' + o.id + '"]'); t = tx(lb); }
           const hm = (o.getAttribute('href') || '').match(/[?&]sort=([^&#]+)/); if (hm) { v = decodeURIComponent(hm[1]); }
           if (v && t && t.length < 30 && !sorts.some(x => x.v === v)) { sorts.push({ v, text: t }); }
         });
@@ -440,7 +444,7 @@ const HLSQ = (() => {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 14,
+    version: 15,
     base: B,
     test: 'one piece',
 
