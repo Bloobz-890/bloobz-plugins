@@ -289,14 +289,49 @@ function bzXtra(d, base, idOf, picOf) {
     return rows.map(r => ({ title: r.title.replace(/\s*view all\s*$/i, '').trim() || 'Latest', items: parseList('<div id="list-items">' + r.els.map(e => e.outerHTML).join('') + '</div>') })).filter(r => r.items.length);
   }
 
+  /* rows the plugin declares itself (like CloudStream's mainPage): each is a list address (first one that works wins) */
+  const HOME_ROWS = [
+    ['Trending', ['/filter?sort=trending']],
+    ['Recently updated', ['/filter?sort=recently_updated', '/recently-updated']],
+    ['New releases', ['/filter?sort=recently_added', '/new-release']],
+    ['Most watched', ['/filter?sort=most_watched', '/most-popular']],
+    ['Top rated', ['/filter?sort=scores', '/top-rated']],
+    ['Movies', ['/filter?type[]=movie&sort=recently_updated', '/movie']]
+  ];
+  async function declaredRow(name, urls) {
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const r = await BZ.get(B + urls[i], { referer: B + '/' });
+        if (r.status !== 200) { continue; }
+        const it = parseList(r.body);
+        if (it.length >= 4) { return { title: name, items: it }; }
+      } catch (e) { BZ.log('Anikoto row ' + name + ' ' + urls[i] + ': ' + (e && e.message)); }
+    }
+    return null;
+  }
+
   async function phoneHome() {
-    const r = await BZ.get(B + '/home', { referer: B + '/' });
-    let rows = r.status === 200 ? parseHome(r.body) : [];
-    if (!rows.length) { const r2 = await BZ.get(B + '/', { referer: B + '/' }); rows = r2.status === 200 ? parseHome(r2.body) : []; }
-    if (!rows.length) { const r3 = await BZ.get(B + '/filter', { referer: B + '/' }); const it = r3.status === 200 ? parseList(r3.body) : []; if (it.length) { rows = [{ title: 'Latest', items: it }]; } }
+    const [decl, site] = await Promise.all([
+      Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1]))),
+      (async () => {
+        try {
+          const r = await BZ.get(B + '/home', { referer: B + '/' });
+          let rows = r.status === 200 ? parseHome(r.body) : [];
+          if (!rows.length) { const r2 = await BZ.get(B + '/', { referer: B + '/' }); rows = r2.status === 200 ? parseHome(r2.body) : []; }
+          return rows;
+        } catch (e) { BZ.log('Anikoto site home: ' + (e && e.message)); return []; }
+      })()
+    ]);
+    /* a list address the site ignores returns the same default list for every row: keep only the first of those */
+    const sig = {}, rows = [];
+    decl.filter(Boolean).concat(site).forEach(r => {
+      const k = r.items.slice(0, 6).map(i => i.id).join(',');
+      if (!r.items.length || sig[k]) { return; }
+      sig[k] = 1; rows.push(r);
+    });
     if (!rows.length) { throw new Error('home page not understood'); }
     const seen = {};
-    return { rows: rows.map(x => ({ title: x.title, items: x.items.filter(i => { const k = x.title + i.id; return !seen[k] && (seen[k] = 1); }).slice(0, 18) })).filter(x => x.items.length).slice(0, 8) };
+    return { rows: rows.map(x => ({ title: x.title, items: x.items.filter(i => { const k = x.title + i.id; return !seen[k] && (seen[k] = 1); }).slice(0, 18) })).filter(x => x.items.length).slice(0, 10) };
   }
 
   async function phoneSearch(q) {
@@ -331,7 +366,7 @@ function bzXtra(d, base, idOf, picOf) {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 10,
+    version: 12,
     base: B,
     test: 'one piece',
 
