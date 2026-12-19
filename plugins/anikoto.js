@@ -399,13 +399,26 @@ const HLSQ = (() => {
       }
     } catch (e) { }
     const decl = await Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1], x[2], nav.concat(sorts.map(o => ({ text: o.text, href: '/filter?sort=' + encodeURIComponent(o.v) }))), plain)));
-    /* the site's own sections come first (their names are real); our rows fill in what it does not list; a list shown twice is kept once */
+    /* Home order: Latest episodes, Trending, (the app adds News here), Movies, Top rated, Ongoing, Completed */
+    const pool = rows0.concat(decl.filter(Boolean));
+    const find = rx => pool.filter(r => rx.test(r.title) && r.items.length)[0];
+    const WANT = [
+      ['Latest episodes', () => find(/^latest episodes?$/i) || find(/latest updated|recent|latest/i)],
+      ['Trending', () => find(/trend/i) || find(/most viewed|popular|watched/i)],
+      ['Movies', () => find(/movie/i)],
+      ['Top rated', () => find(/top rated|score/i)],
+      ['Ongoing', () => find(/ongoing|airing/i)],
+      ['Completed', () => find(/completed|finished/i)]
+    ];
     const sig = {}, rows = [];
-    rows0.concat(decl.filter(Boolean)).forEach(r => {
+    WANT.forEach(w => {
+      const r = w[1]();
+      if (!r) { return; }
       const k = sigOf(r.items);
-      if (!r.items.length || sig[k]) { return; }
-      sig[k] = 1; rows.push(r);
+      if (sig[k]) { return; }
+      sig[k] = 1; rows.push({ title: w[0], items: r.items });
     });
+    if (!rows.length) { pool.forEach(r => { const k = sigOf(r.items); if (r.items.length && !sig[k]) { sig[k] = 1; rows.push(r); } }); }
     BZ.log('Anikoto home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
     if (!rows.length) { throw new Error('home page not understood'); }
     const seen = {};
@@ -444,7 +457,7 @@ const HLSQ = (() => {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 15,
+    version: 16,
     base: B,
     test: 'one piece',
 
