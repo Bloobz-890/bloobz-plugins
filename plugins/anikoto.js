@@ -380,9 +380,21 @@ const HLSQ = (() => {
         });
       }
     } catch (e) { BZ.log('Anikoto site home: ' + (e && e.message)); }
-    let plain = '';
-    try { const pr = await BZ.get(B + '/filter', { referer: B + '/' }); if (pr.status === 200) { plain = sigOf(parseList(pr.body)); } } catch (e) { }
-    const decl = await Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1], x[2], nav, plain)));
+    let plain = '', sorts = [];
+    try {
+      const pr = await BZ.get(B + '/filter', { referer: B + '/' });
+      if (pr.status === 200) {
+        plain = sigOf(parseList(pr.body));
+        const fd = BZ.html(pr.body);
+        qa(fd, 'select[name="sort"] option, select[name="order"] option, [data-sort], a[href*="sort="]').forEach(o => {
+          let v = o.getAttribute('value') || o.getAttribute('data-sort') || '', t = tx(o);
+          const hm = (o.getAttribute('href') || '').match(/[?&]sort=([^&#]+)/); if (hm) { v = decodeURIComponent(hm[1]); }
+          if (v && t && t.length < 30 && !sorts.some(x => x.v === v)) { sorts.push({ v, text: t }); }
+        });
+        BZ.log('Anikoto sorts (' + sorts.length + '): ' + sorts.map(x => x.text + '=' + x.v).join(', '));
+      }
+    } catch (e) { }
+    const decl = await Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1], x[2], nav.concat(sorts.map(o => ({ text: o.text, href: '/filter?sort=' + encodeURIComponent(o.v) }))), plain)));
     /* the site's own sections come first (their names are real); our rows fill in what it does not list; a list shown twice is kept once */
     const sig = {}, rows = [];
     rows0.concat(decl.filter(Boolean)).forEach(r => {
@@ -428,7 +440,7 @@ const HLSQ = (() => {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 13,
+    version: 14,
     base: B,
     test: 'one piece',
 
