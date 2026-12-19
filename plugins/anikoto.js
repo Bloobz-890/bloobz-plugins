@@ -337,44 +337,60 @@ const HLSQ = (() => {
 
   /* rows the plugin declares itself (like CloudStream's mainPage): each is a list address (first one that works wins) */
   const HOME_ROWS = [
-    ['Trending', ['/filter?sort=trending']],
-    ['Recently updated', ['/filter?sort=recently_updated', '/recently-updated']],
-    ['New releases', ['/filter?sort=recently_added', '/new-release']],
-    ['Most watched', ['/filter?sort=most_watched', '/most-popular']],
-    ['Top rated', ['/filter?sort=scores', '/top-rated']],
-    ['Movies', ['/filter?type[]=movie&sort=recently_updated', '/movie']]
+    ['Trending', /trend/i, ['/filter?sort=trending', '/trending']],
+    ['Recently updated', /recent|latest|updated/i, ['/filter?sort=recently_updated', '/recently-updated']],
+    ['New releases', /new/i, ['/filter?sort=recently_added', '/new-release']],
+    ['Most watched', /popular|watched|viewed/i, ['/filter?sort=most_watched', '/most-popular']],
+    ['Top rated', /top|rated|score/i, ['/filter?sort=scores', '/top-rated']],
+    ['Movies', /movie|film/i, ['/filter?type[]=movie&sort=recently_updated', '/movie']]
   ];
-  async function declaredRow(name, urls) {
-    for (let i = 0; i < urls.length; i++) {
+  const sigOf = it => it.slice(0, 6).map(i => i.id).join(',');
+  async function declaredRow(name, rx, urls, nav, plain) {
+    /* the site's own menu link for this row comes first, then our guesses */
+    const own = nav.filter(n => rx.test(n.text)).map(n => n.href);
+    const all = own.concat(urls).filter((u, i, a) => a.indexOf(u) === i);
+    for (let i = 0; i < all.length; i++) {
       try {
-        const r = await BZ.get(B + urls[i], { referer: B + '/' });
+        const u = /^https?:/i.test(all[i]) ? all[i] : B + all[i];
+        const r = await BZ.get(u, { referer: B + '/' });
         if (r.status !== 200) { continue; }
         const it = parseList(r.body);
-        if (it.length >= 4) { return { title: name, items: it }; }
-      } catch (e) { BZ.log('Anikoto row ' + name + ' ' + urls[i] + ': ' + (e && e.message)); }
+        if (it.length < 4) { continue; }
+        if (plain && sigOf(it) === plain) { BZ.log('Anikoto row ' + name + ': ' + all[i] + ' ignores the sort, skipped'); continue; }
+        BZ.log('Anikoto row ' + name + ': ' + all[i] + ' (' + it.length + ')');
+        return { title: name, items: it };
+      } catch (e) { BZ.log('Anikoto row ' + name + ' ' + all[i] + ': ' + (e && e.message)); }
     }
     return null;
   }
 
   async function phoneHome() {
-    const [decl, site] = await Promise.all([
-      Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1]))),
-      (async () => {
-        try {
-          const r = await BZ.get(B + '/home', { referer: B + '/' });
-          let rows = r.status === 200 ? parseHome(r.body) : [];
-          if (!rows.length) { const r2 = await BZ.get(B + '/', { referer: B + '/' }); rows = r2.status === 200 ? parseHome(r2.body) : []; }
-          return rows;
-        } catch (e) { BZ.log('Anikoto site home: ' + (e && e.message)); return []; }
-      })()
-    ]);
-    /* a list address the site ignores returns the same default list for every row: keep only the first of those */
+    let rows0 = [], nav = [];
+    try {
+      const r = await BZ.get(B + '/home', { referer: B + '/' });
+      let body = r.status === 200 ? r.body : '';
+      rows0 = body ? parseHome(body) : [];
+      if (!rows0.length) { const r2 = await BZ.get(B + '/', { referer: B + '/' }); body = r2.status === 200 ? r2.body : ''; rows0 = body ? parseHome(body) : []; }
+      if (body) {
+        const d = BZ.html(body);
+        qa(d, 'a[href]').forEach(a => {
+          const h = a.getAttribute('href') || '', t = tx(a);
+          if (!t || t.length > 30 || /\/watch\/|^#|^javascript/i.test(h)) { return; }
+          if (/^\//.test(h) || h.indexOf(B) === 0) { nav.push({ text: t, href: h }); }
+        });
+      }
+    } catch (e) { BZ.log('Anikoto site home: ' + (e && e.message)); }
+    let plain = '';
+    try { const pr = await BZ.get(B + '/filter', { referer: B + '/' }); if (pr.status === 200) { plain = sigOf(parseList(pr.body)); } } catch (e) { }
+    const decl = await Promise.all(HOME_ROWS.map(x => declaredRow(x[0], x[1], x[2], nav, plain)));
+    /* the site's own sections come first (their names are real); our rows fill in what it does not list; a list shown twice is kept once */
     const sig = {}, rows = [];
-    decl.filter(Boolean).concat(site).forEach(r => {
-      const k = r.items.slice(0, 6).map(i => i.id).join(',');
+    rows0.concat(decl.filter(Boolean)).forEach(r => {
+      const k = sigOf(r.items);
       if (!r.items.length || sig[k]) { return; }
       sig[k] = 1; rows.push(r);
     });
+    BZ.log('Anikoto home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
     if (!rows.length) { throw new Error('home page not understood'); }
     const seen = {};
     return { rows: rows.map(x => ({ title: x.title, items: x.items.filter(i => { const k = x.title + i.id; return !seen[k] && (seen[k] = 1); }).slice(0, 18) })).filter(x => x.items.length).slice(0, 10) };
@@ -412,7 +428,7 @@ const HLSQ = (() => {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 12,
+    version: 13,
     base: B,
     test: 'one piece',
 
