@@ -19,6 +19,24 @@
         "English sub",
         "English dub"
       ]
+    },
+    {
+      "id": "animexin",
+      "name": "Animexin",
+      "description": "Donghua and anime, SUB",
+      "lang": "en",
+      "version": 36,
+      "status": "beta",
+      "url": "plugins/animexin.js",
+      "category": [
+        "donghua",
+        "anime"
+      ],
+      "tags": [
+        "Donghua",
+        "Anime",
+        "English sub"
+      ]
     }
   ]
 }

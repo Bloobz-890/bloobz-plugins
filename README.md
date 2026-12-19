@@ -17,3 +17,4 @@ Plugins are added to the table only after a phone test log with every step OK.
 - The page never shows a human check to the user. If a site asks for one, the app passes it quietly in a hidden browser (`BZ.web` / `BZ.browse`); a plugin that cannot work that way is not added.
 - Shared video hosts live in `lib/extractors.js` (Dailymotion, ok.ru, Rumble, VK, Doodstream, Streamtape, Voe, StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Emturbovid, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload). Edit it, then run `python3 build.py` to copy it into every plugin.
 - Plugin format: `PLUGIN_FORMAT.md`.
+| Animexin | v36 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
