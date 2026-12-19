@@ -18,6 +18,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 - Shared video hosts live in `lib/extractors.js` (Dailymotion, ok.ru, Rumble, VK, Doodstream, Streamtape, Voe, StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Emturbovid, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload). Edit it, then run `python3 build.py` to copy it into every plugin.
 - Plugin format: `PLUGIN_FORMAT.md`.
 | Animexin | v36 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
+| Donghua Stream | v1 | Same site theme as Animexin (donghuastream.org). Servers: Dailymotion, Rumble, Ok.ru. Not yet tested on a phone |
 
 ## Featured collections
 

@@ -556,6 +556,132 @@
      "Heaven Official's Blessing"
     ]
    }
+  ],
+  "donghuastream": [
+   {
+    "n": "The Best\nCultivation Donghua",
+    "t": [
+     "A Record of a Mortal's Journey to Immortality",
+     "Renegade Immortal",
+     "Battle Through the Heavens",
+     "Perfect World",
+     "Martial Universe",
+     "Against the Gods",
+     "Tales of Demons and Gods",
+     "Shrouding the Heavens",
+     "The Great Ruler",
+     "Throne of Seal",
+     "Soul Land",
+     "Swallowed Star"
+    ]
+   },
+   {
+    "n": "The Best\nAction Donghua",
+    "t": [
+     "Battle Through the Heavens",
+     "Swallowed Star",
+     "Throne of Seal",
+     "Perfect World",
+     "Soul Land",
+     "Tomb of Fallen Gods",
+     "Wonderland",
+     "Martial Master",
+     "Dragon Prince Yuan",
+     "Against the Gods",
+     "Shrouding the Heavens",
+     "Rakshasa Street"
+    ]
+   },
+   {
+    "n": "The Best\nRomance Donghua",
+    "t": [
+     "Mo Dao Zu Shi",
+     "Heaven Official's Blessing",
+     "Scumbag System",
+     "Love Between Fairy and Devil",
+     "Eternal Love",
+     "The Founder of Diabolism",
+     "Guardian",
+     "Fox Spirit Matchmaker",
+     "The Husky and His White Cat Shizun",
+     "Link Click"
+    ]
+   },
+   {
+    "n": "The Best\nFantasy Donghua",
+    "t": [
+     "Spiritpact",
+     "The Daily Life of the Immortal King",
+     "Fox Spirit Matchmaker",
+     "Link Click",
+     "Rakshasa Street",
+     "White Cat Legend",
+     "Legend of Exorcism",
+     "Soul Land",
+     "Ling Qi",
+     "Big Fish & Begonia",
+     "The Legend of Hei",
+     "Scissor Seven"
+    ]
+   },
+   {
+    "n": "The Best\nComedy Donghua",
+    "t": [
+     "The Daily Life of the Immortal King",
+     "Scissor Seven",
+     "My Senior Brother Is Too Steady",
+     "Spirit Blade Mountain",
+     "Cheating Men Must Die",
+     "Fox Spirit Matchmaker",
+     "Wan Jie Du Zun",
+     "The Legend of Qin",
+     "Martial Master"
+    ]
+   },
+   {
+    "n": "The Best\nSupernatural Donghua",
+    "t": [
+     "Link Click",
+     "Rakshasa Street",
+     "Spiritpact",
+     "Mo Dao Zu Shi",
+     "Legend of Exorcism",
+     "Guardian",
+     "Lord of the Mysteries",
+     "Heaven Official's Blessing",
+     "The Ravages of Time",
+     "Hitori no Shita"
+    ]
+   },
+   {
+    "n": "The Best\nDonghua Movies",
+    "t": [
+     "Ne Zha",
+     "White Snake",
+     "Big Fish & Begonia",
+     "The Legend of Hei",
+     "Jiang Ziya",
+     "Green Snake",
+     "Monkey King: Hero Is Back",
+     "Mao Shan",
+     "Deep Sea",
+     "Light Chaser Animation"
+    ]
+   },
+   {
+    "n": "Easy To Start\nDonghua",
+    "t": [
+     "Soul Land",
+     "Battle Through the Heavens",
+     "Link Click",
+     "Mo Dao Zu Shi",
+     "Scissor Seven",
+     "The Daily Life of the Immortal King",
+     "Perfect World",
+     "A Record of a Mortal's Journey to Immortality",
+     "Heaven Official's Blessing"
+    ]
+   }
   ]
  },
  "*": []

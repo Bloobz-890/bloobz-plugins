@@ -1,42 +1,59 @@
 {
-  "name": "BlooBZ Plugins",
-  "description": "Plugins tested one by one on a real phone.",
-  "version": 1,
-  "plugins": [
-    {
-      "id": "anikoto",
-      "name": "Anikoto",
-      "description": "Anikoto.cz, SUB and DUB, M3U8",
-      "lang": "en",
-      "version": 16,
-      "status": "stable",
-      "url": "plugins/anikoto.js",
-      "category": [
-        "anime"
-      ],
-      "tags": [
-        "Anime",
-        "English sub",
-        "English dub"
-      ]
-    },
-    {
-      "id": "animexin",
-      "name": "Animexin",
-      "description": "Donghua and anime, SUB",
-      "lang": "en",
-      "version": 36,
-      "status": "beta",
-      "url": "plugins/animexin.js",
-      "category": [
-        "donghua",
-        "anime"
-      ],
-      "tags": [
-        "Donghua",
-        "Anime",
-        "English sub"
-      ]
-    }
-  ]
+ "name": "BlooBZ Plugins",
+ "description": "Plugins tested one by one on a real phone.",
+ "version": 1,
+ "plugins": [
+  {
+   "id": "anikoto",
+   "name": "Anikoto",
+   "description": "Anikoto.cz, SUB and DUB, M3U8",
+   "lang": "en",
+   "version": 16,
+   "status": "stable",
+   "url": "plugins/anikoto.js",
+   "category": [
+    "anime"
+   ],
+   "tags": [
+    "Anime",
+    "English sub",
+    "English dub"
+   ]
+  },
+  {
+   "id": "animexin",
+   "name": "Animexin",
+   "description": "Donghua and anime, SUB",
+   "lang": "en",
+   "version": 36,
+   "status": "beta",
+   "url": "plugins/animexin.js",
+   "category": [
+    "donghua",
+    "anime"
+   ],
+   "tags": [
+    "Donghua",
+    "Anime",
+    "English sub"
+   ]
+  },
+  {
+   "id": "donghuastream",
+   "name": "Donghua Stream",
+   "description": "Donghua, multiple subtitles",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/donghuastream.js",
+   "category": [
+    "donghua"
+   ],
+   "tags": [
+    "Donghua",
+    "English sub",
+    "Multiple subtitles"
+   ]
+  }
+ ]
 }
