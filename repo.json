@@ -25,7 +25,7 @@
    "name": "Animexin",
    "description": "Donghua and anime, SUB",
    "lang": "en",
-   "version": 38,
+   "version": 39,
    "status": "beta",
    "url": "plugins/animexin.js",
    "category": [
@@ -43,7 +43,7 @@
    "name": "Donghua Stream",
    "description": "Donghua, multiple subtitles",
    "lang": "en",
-   "version": 3,
+   "version": 4,
    "status": "beta",
    "url": "plugins/donghuastream.js",
    "category": [
