@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 4,
+  version: 5,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -671,7 +671,7 @@ BZ.register({
      So we open the show page in the hidden browser, listen where the page decrypts its own answer, and let the page's own router
      open the sub and dub episode pages. */
   WATCH_JS(showId, ep) {
-    return "(function(){var S=" + JSON.stringify(showId) + ",E=" + JSON.stringify(ep) + ";var out={items:[],dbg:[]},cur='sub';" +
+    return "(function(){if(String(location.href).indexOf('chrome-error')===0){try{fetch('https://bz.invalid/bzdone?err=1')}catch(e){}return}var S=" + JSON.stringify(showId) + ",E=" + JSON.stringify(ep) + ";var out={items:[],dbg:[]},cur='sub';" +
       "function put(){try{var d=document.getElementById('bzout');if(!d){d=document.createElement('div');d.id='bzout';d.style.display='none';document.body.appendChild(d)}d.textContent=encodeURIComponent(JSON.stringify(out))}catch(e){}}" +
       "function add(t){try{if(t&&String(t).indexOf('\"sourceUrls\"')>=0){out.items.push({t:cur,text:String(t)});put()}}catch(e){}}" +
       "try{var sb=crypto.subtle,od=sb.decrypt.bind(sb);sb.decrypt=function(a,k,d){return od(a,k,d).then(function(r){try{add(new TextDecoder().decode(r))}catch(e){}return r})}}catch(e){out.dbg.push('nocrypto')}" +
@@ -691,11 +691,16 @@ BZ.register({
   async streams(epId) {
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
-    let r;
-    try { r = await BZ.web(this.base + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 22000 }); }
-    catch (e) { BZ.log('watch page: ' + e.message); throw new Error('Could not open the site'); }
+    let r, got = null;
+    for (const host of ['https://allmanga.to', 'https://allanime.day', 'https://allanime.to', 'https://allmanga.org']) {
+      try { r = await BZ.web(host + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 22000 }); }
+      catch (e) { BZ.log('watch page ' + host + ': ' + e.message); continue; }
+      if (/^chrome-error/i.test(String(r.url || '')) || /chrome-error|ERR_[A-Z_]+/.test(String(r.html || '').slice(0, 3000))) { BZ.log('watch page ' + host + ': cannot be opened on this connection'); continue; }
+      got = this.pull(r.html || ''); if (got) { break; }
+      BZ.log('watch page ' + host + ': opened but the listener did not run');
+    }
+    if (!r) { throw new Error('Could not open the site'); }
     BZ.log('watch page: status ' + r.status + ', ' + (r.html || '').length + ' chars, ended at ' + String(r.url || '').slice(0, 60));
-    const got = this.pull(r.html || '');
     if (!got) { BZ.log('watch page: the listener did not run, page began: ' + String(r.html || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\s+/g, ' ').slice(0, 300) + (/Just a moment|cf-turnstile/i.test(r.html || '') ? ' (Cloudflare check page)' : '')); return []; }
     BZ.log('watch page: ' + got.dbg.join(', '));
     for (const it of got.items) {
