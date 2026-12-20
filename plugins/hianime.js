@@ -595,7 +595,7 @@ const EX = {
 BZ.register({
   id: 'hianime',
   name: 'HiAnime',
-  version: 1,
+  version: 2,
   base: 'https://hianime.at',
   test: 'one piece',
 
@@ -648,7 +648,8 @@ BZ.register({
     const poster = pi ? BZ.abs(pi.getAttribute('data-src') || pi.getAttribute('src') || '', this.base) : '';
     const description = T('.film-description .text') || T('.film-description div') || T('.film-description');
     const genres = []; d.querySelectorAll('.item.item-list a, .sgeni a').forEach(a => { const g = a.textContent.trim(); if (g && genres.indexOf(g) < 0) { genres.push(g); } });
-    let did = ((d.querySelector('[data-id]') || {}).getAttribute ? d.querySelector('[data-id]').getAttribute('data-id') : '') || (id.match(/-(\d+)$/) || [])[1] || (b.match(/data-id=["'](\d+)["']/) || [])[1];
+    const w = d.querySelector('#wrapper[data-id], .detail_page [data-id], #ani_detail[data-id], [data-anime-id]');
+    let did = (id.split('?')[0].match(/-(\d+)$/) || [])[1] || (w && (w.getAttribute('data-id') || w.getAttribute('data-anime-id'))) || (b.match(/data-id=["'](\d+)["']/) || [])[1];
     BZ.log('details: anime data-id ' + did);
     const episodes = [];
     if (did) {
@@ -669,10 +670,13 @@ BZ.register({
   async streams(epId) {
     const sb = this.asHtml(await this.txt('/api/theme/episode/servers?episodeId=' + encodeURIComponent(epId)));
     const sd = BZ.html(sb), servers = [];
-    sd.querySelectorAll('.server-item[data-id]').forEach(s => {
+    sd.querySelectorAll('.server-item[data-id], .item[data-id][data-type], [data-server-id][data-id], [data-type][data-id]').forEach(s => {
+      if (servers.some(z => z.sid === s.getAttribute('data-id') && z.type === (s.getAttribute('data-type') || 'sub').toLowerCase())) { return; }
       const type = (s.getAttribute('data-type') || 'sub').toLowerCase(), sid = s.getAttribute('data-id');
       servers.push({ type, sid, label: s.textContent.replace(/\s+/g, ' ').trim() || 'Server' });
     });
+    if (!servers.length) { BZ.log('servers answer (' + sb.length + ' chars): ' + sb.replace(/\s+/g, ' ').slice(0, 700)); const sig = {}; sd.querySelectorAll('*').forEach(e => { const k = e.tagName.toLowerCase() + '.' + String(e.className || '').split(' ')[0] + '[' + Array.from(e.attributes).map(a => a.name).filter(n => n !== 'class').join(',') + ']'; sig[k] = (sig[k] || 0) + 1; }); BZ.log('servers answer tags: ' + Object.keys(sig).slice(0, 25).map(k => k + 'x' + sig[k]).join(' ')); }
+    BZ.log('episode id sent: ' + epId);
     BZ.log('servers: ' + servers.map(s => s.type + ':' + s.label).join(', ') + (servers.length ? '' : ' | answer began: ' + sb.slice(0, 100).replace(/\s+/g, ' ')));
     const out = [], embeds = [];
     for (const s of servers) {

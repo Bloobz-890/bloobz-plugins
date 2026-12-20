@@ -60,7 +60,7 @@
    "name": "HiAnime",
    "description": "Anime with sub and dub",
    "lang": "en",
-   "version": 1,
+   "version": 2,
    "status": "beta",
    "url": "plugins/hianime.js",
    "category": [
