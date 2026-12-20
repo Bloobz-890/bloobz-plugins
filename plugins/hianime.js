@@ -595,7 +595,7 @@ const EX = {
 BZ.register({
   id: 'hianime',
   name: 'HiAnime',
-  version: 3,
+  version: 4,
   base: 'https://hianime.at',
   test: 'one piece',
 
@@ -677,18 +677,19 @@ BZ.register({
       bl.querySelectorAll('.item, .server-item').forEach(s => {
         const at = {}; Array.from(s.attributes).forEach(x => { at[x.name] = x.value; });
         const type = (at['data-type'] || btype).toLowerCase();
-        const direct = Object.keys(at).map(k => at[k]).find(v => /^(https?:)?\/\//i.test(v));
+        let direct = Object.keys(at).map(k => at[k]).find(v => /^(https?:)?\/\//i.test(v));
+        if (!direct && at['data-hash']) { try { const u = atob(at['data-hash']); if (/^https?:\/\//i.test(u)) { direct = u; } } catch (e) { } }
         const sid = at['data-id'] || at['data-link-id'] || at['data-linkid'] || at['data-server-id'] || at['data-source'] || '';
         if (!sid && !direct) { return; }
         if (servers.some(z => z.sid === sid && z.type === type && z.direct === direct)) { return; }
-        servers.push({ type, sid, direct, label: s.textContent.replace(/\s+/g, ' ').trim() || 'Server' });
+        servers.push({ type, sid, direct, label: at['data-server-name'] || s.textContent.replace(/\s+/g, ' ').trim() || 'Server' });
       });
     });
     if (!servers.length) { const it = sd.querySelector('.ps__-list .item, .item'); if (it) { BZ.log('first server item: ' + it.outerHTML.replace(/\s+/g, ' ').slice(0, 400)); } }
     if (!servers.length) { BZ.log('servers answer (' + sb.length + ' chars): ' + sb.replace(/\s+/g, ' ').slice(0, 700)); const sig = {}; sd.querySelectorAll('*').forEach(e => { const k = e.tagName.toLowerCase() + '.' + String(e.className || '').split(' ')[0] + '[' + Array.from(e.attributes).map(a => a.name).filter(n => n !== 'class').join(',') + ']'; sig[k] = (sig[k] || 0) + 1; }); BZ.log('servers answer tags: ' + Object.keys(sig).slice(0, 25).map(k => k + 'x' + sig[k]).join(' ')); }
     BZ.log('episode id sent: ' + epId);
     BZ.log('servers: ' + servers.map(s => s.type + ':' + s.label).join(', ') + (servers.length ? '' : ' | answer began: ' + sb.slice(0, 100).replace(/\s+/g, ' ')));
-    const out = [], embeds = [];
+    const out = [], embeds = []; let sniffed = 0;
     for (const s of servers) {
       const tag = s.type === 'dub' ? 'DUB' : (s.type === 'raw' ? 'RAW' : 'SUB'), name = tag + ' - ' + s.label;
       let link = s.direct || '';
@@ -705,6 +706,10 @@ BZ.register({
       link = BZ.abs(link, this.base);
       let rs = [];
       try { if (EX.allowed(link)) { rs = await EX.resolve(link, name, this.base); } } catch (e) { BZ.log('resolve ' + name + ': ' + e.message); }
+      /* a player the plugin has no reader for (ZokoAnime, Megaplay...): let the hidden browser open it and catch the playlist (at most 3 per episode) */
+      if (!rs.length && (sniffed = (sniffed || 0) + 1) <= 3) {
+        try { rs = await EX.sniff(link, name, this.base); if (rs.length) { BZ.log('server ' + name + ': playlist caught by the hidden browser'); rs = await HLSQ.many(rs, { verify: true }); } } catch (e) { BZ.log('sniff ' + name + ': ' + e.message); }
+      }
       BZ.log('server ' + name + ': ' + (rs.length ? rs.length + ' link(s), ' + rs.map(x => x.quality || x.type).join('/') : 'no direct link') + ' <- ' + link.replace(/^https?:\/\//, '').slice(0, 45));
       rs.forEach(x => out.push(x));
       if (!rs.length) { embeds.push({ name: name + ' (web)', url: link, type: 'embed' }); }
