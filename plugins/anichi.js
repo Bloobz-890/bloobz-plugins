@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 5,
+  version: 6,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -692,12 +692,12 @@ BZ.register({
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
     let r, got = null;
-    for (const host of ['https://allmanga.to', 'https://allanime.day', 'https://allanime.to', 'https://allmanga.org']) {
+    for (const host of ['https://allanime.day', 'https://allmanga.to', 'https://allanime.to', 'https://allmanga.org']) {
       try { r = await BZ.web(host + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 22000 }); }
       catch (e) { BZ.log('watch page ' + host + ': ' + e.message); continue; }
       if (/^chrome-error/i.test(String(r.url || '')) || /chrome-error|ERR_[A-Z_]+/.test(String(r.html || '').slice(0, 3000))) { BZ.log('watch page ' + host + ': cannot be opened on this connection'); continue; }
       got = this.pull(r.html || ''); if (got) { break; }
-      BZ.log('watch page ' + host + ': opened but the listener did not run');
+      BZ.log('watch page ' + host + ': opened but the listener did not run; ended at ' + String(r.url || '').slice(0, 70) + ', ' + (r.html || '').length + ' chars: ' + String(r.html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, 350));
     }
     if (!r) { throw new Error('Could not open the site'); }
     BZ.log('watch page: status ' + r.status + ', ' + (r.html || '').length + ' chars, ended at ' + String(r.url || '').slice(0, 60));
