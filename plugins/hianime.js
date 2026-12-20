@@ -690,7 +690,7 @@ BZ.register({
     BZ.log('episode id sent: ' + epId);
     BZ.log('servers: ' + servers.map(s => s.type + ':' + s.label).join(', ') + (servers.length ? '' : ' | answer began: ' + sb.slice(0, 100).replace(/\s+/g, ' ')));
     const out = [], embeds = []; let sniffed = 0;
-    for (const s of servers) {
+    await Promise.all(servers.map(async s => {
       const tag = s.type === 'dub' ? 'DUB' : (s.type === 'raw' ? 'RAW' : 'SUB'), name = tag + ' - ' + s.label;
       let link = s.direct || '';
       if (!link) for (const p of ['/api/theme/episode/sources?id=', '/ajax/v2/episode/sources?id=']) {
@@ -702,7 +702,7 @@ BZ.register({
           BZ.log('sources ' + p.slice(0, 22) + ': no link, answer began ' + jb.slice(0, 80).replace(/\s+/g, ' '));
         } catch (e) { BZ.log('sources ' + p.slice(0, 22) + ': ' + e.message); }
       }
-      if (!link) { continue; }
+      if (!link) { return; }
       link = BZ.abs(link, this.base);
       let rs = [];
       try { if (EX.allowed(link)) { rs = await EX.resolve(link, name, this.base); } } catch (e) { BZ.log('resolve ' + name + ': ' + e.message); }
@@ -712,8 +712,8 @@ BZ.register({
       }
       BZ.log('server ' + name + ': ' + (rs.length ? rs.length + ' link(s), ' + rs.map(x => x.quality || x.type).join('/') : 'no direct link') + ' <- ' + link.replace(/^https?:\/\//, '').slice(0, 45));
       rs.forEach(x => out.push(x));
-      if (!rs.length) { embeds.push({ name: name + ' (web)', url: link, type: 'embed' }); }
-    }
+      if (!rs.length) { embeds.push({ name: name + ' (web)', url: link, type: 'embed' }); } else { try { BZ.part && BZ.part(epId, out.slice()); } catch (e) { } }
+    }));
     return out.concat(embeds);
   }
 });

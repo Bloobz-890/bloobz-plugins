@@ -763,19 +763,20 @@ BZ.register({
     }
     BZ.log('mirrors found: ' + items.length + ' (' + items.map(x => x.src.replace(/^https?:\/\//, '').slice(0, 25)).join(', ') + ')');
     const out = [], embeds = [];
-    for (const it of items) {
-      const src = BZ.abs(it.src, this.base), name = it.name;
-      if (!EX.allowed(src)) { continue; }
-      const rs = await EX.resolve(src, name, this.base);
-      rs.forEach(x => out.push(x));
-      BZ.log('server ' + name + ': ' + (rs.length ? rs.length + ' link(s), ' + rs.map(x => x.quality || x.type).join('/') : 'no direct link') + ' <- ' + src.replace(/^https?:\/\//, '').slice(0, 40));
-      if (!rs.length || /dailymotion\.com/i.test(src)) { embeds.push({ name: name + ' (web)', url: src, type: 'embed' }); }
-    }
     /* direct links first, then the web version of any server we could not open directly */
     /* highest picture quality first (Rumble up to 4K/2K, ok.ru, Dailymotion); ties keep Rumble > ok.ru > Dailymotion; web versions always last */
     const rank = x => /rumble\.com/i.test(x.url) ? 0 : /okcdn|ok\.ru/i.test(x.url) ? 1 : /dailymotion|dmcdn/i.test(x.url) ? 2 : 3;
-    out.forEach((x, i) => { x.i0 = i; });
-    out.sort((x, y) => (y.h || 0) - (x.h || 0) || rank(x) - rank(y) || x.i0 - y.i0);
-    return out.concat(embeds);
+    const sorted = () => { const l = out.slice(); l.forEach((x, i) => { x.i0 = i; }); l.sort((x, y) => (y.h || 0) - (x.h || 0) || rank(x) - rank(y) || x.i0 - y.i0); return l; };
+    /* every server is opened at the same time; the app starts playing as soon as the first one answers */
+    await Promise.all(items.map(async it => {
+      const src = BZ.abs(it.src, this.base), name = it.name;
+      if (!EX.allowed(src)) { return; }
+      let rs = []; try { rs = await EX.resolve(src, name, this.base); } catch (e) { BZ.log('server ' + name + ': ' + e.message); }
+      rs.forEach(x => out.push(x));
+      BZ.log('server ' + name + ': ' + (rs.length ? rs.length + ' link(s), ' + rs.map(x => x.quality || x.type).join('/') : 'no direct link') + ' <- ' + src.replace(/^https?:\/\//, '').slice(0, 40));
+      if (!rs.length || /dailymotion\.com/i.test(src)) { embeds.push({ name: name + ' (web)', url: src, type: 'embed' }); }
+      if (rs.length) { try { BZ.part && BZ.part(id, sorted()); } catch (e) { } }
+    }));
+    return sorted().concat(embeds);
   }
 });

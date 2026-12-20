@@ -463,6 +463,8 @@ function bzXtra(d, base, idOf, picOf) {
           return { name, url: s.url, type: s.hls === false ? 'mp4' : 'hls', quality: s.resolution || '', headers: { referer: h.referer || '', origin: h.origin || '' }, subs: (s.subtitles || []).map(x => ({ lang: x.label, url: x.url })) };
         });
       }
+      /* start playing now; the sizes are read from the playlists in the background */
+      try { if (list.length) { BZ.part && BZ.part(epId, list.slice()); } } catch (e) { }
       return await HLSQ.all(list);
     }
   });

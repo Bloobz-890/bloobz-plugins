@@ -719,6 +719,7 @@ BZ.register({
         } catch (e) { BZ.log('server ' + name + ': ' + e.message); }
         BZ.log('server ' + name + ': ' + (rs.length ? rs.length + ' link(s)' : 'no direct link') + ' <- ' + u.replace(/^https?:\/\//, '').slice(0, 50));
         rs.forEach(x => out.push(x));
+        if (rs.length) { try { BZ.part && BZ.part(epId, out.slice()); } catch (e) { } }
         if (!rs.length && /^https?:/i.test(u)) { embeds.push({ name: name + ' (web)', url: u, type: 'embed' }); }
       }
     }

@@ -8,7 +8,7 @@
    "name": "Anikoto",
    "description": "Anikoto.cz, SUB and DUB, M3U8",
    "lang": "en",
-   "version": 16,
+   "version": 17,
    "status": "stable",
    "url": "plugins/anikoto.js",
    "category": [
@@ -25,7 +25,7 @@
    "name": "Animexin",
    "description": "Donghua and anime, SUB",
    "lang": "en",
-   "version": 40,
+   "version": 41,
    "status": "beta",
    "url": "plugins/animexin.js",
    "category": [
@@ -43,7 +43,7 @@
    "name": "Donghua Stream",
    "description": "Donghua, multiple subtitles",
    "lang": "en",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/donghuastream.js",
    "category": [
@@ -60,7 +60,7 @@
    "name": "HiAnime",
    "description": "Anime with sub and dub",
    "lang": "en",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/hianime.js",
    "category": [
@@ -77,7 +77,7 @@
    "name": "Anichi",
    "description": "Anime with sub and dub from AllAnime",
    "lang": "en",
-   "version": 7,
+   "version": 8,
    "status": "beta",
    "url": "plugins/anichi.js",
    "category": [
