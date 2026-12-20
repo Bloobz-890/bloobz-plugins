@@ -595,7 +595,7 @@ const EX = {
 BZ.register({
   id: 'hianime',
   name: 'HiAnime',
-  version: 2,
+  version: 3,
   base: 'https://hianime.at',
   test: 'one piece',
 
@@ -670,19 +670,29 @@ BZ.register({
   async streams(epId) {
     const sb = this.asHtml(await this.txt('/api/theme/episode/servers?episodeId=' + encodeURIComponent(epId)));
     const sd = BZ.html(sb), servers = [];
-    sd.querySelectorAll('.server-item[data-id], .item[data-id][data-type], [data-server-id][data-id], [data-type][data-id]').forEach(s => {
-      if (servers.some(z => z.sid === s.getAttribute('data-id') && z.type === (s.getAttribute('data-type') || 'sub').toLowerCase())) { return; }
-      const type = (s.getAttribute('data-type') || 'sub').toLowerCase(), sid = s.getAttribute('data-id');
-      servers.push({ type, sid, label: s.textContent.replace(/\s+/g, ' ').trim() || 'Server' });
+    const blocks = Array.from(sd.querySelectorAll('.ps_-block')); if (!blocks.length) { blocks.push(sd.body || sd); }
+    blocks.forEach(bl => {
+      const cls = String(bl.className || '') + ' ' + ((bl.querySelector('.ps__-title') || {}).textContent || '');
+      const btype = /dub/i.test(cls) ? 'dub' : (/raw/i.test(cls) ? 'raw' : 'sub');
+      bl.querySelectorAll('.item, .server-item').forEach(s => {
+        const at = {}; Array.from(s.attributes).forEach(x => { at[x.name] = x.value; });
+        const type = (at['data-type'] || btype).toLowerCase();
+        const direct = Object.keys(at).map(k => at[k]).find(v => /^(https?:)?\/\//i.test(v));
+        const sid = at['data-id'] || at['data-link-id'] || at['data-linkid'] || at['data-server-id'] || at['data-source'] || '';
+        if (!sid && !direct) { return; }
+        if (servers.some(z => z.sid === sid && z.type === type && z.direct === direct)) { return; }
+        servers.push({ type, sid, direct, label: s.textContent.replace(/\s+/g, ' ').trim() || 'Server' });
+      });
     });
+    if (!servers.length) { const it = sd.querySelector('.ps__-list .item, .item'); if (it) { BZ.log('first server item: ' + it.outerHTML.replace(/\s+/g, ' ').slice(0, 400)); } }
     if (!servers.length) { BZ.log('servers answer (' + sb.length + ' chars): ' + sb.replace(/\s+/g, ' ').slice(0, 700)); const sig = {}; sd.querySelectorAll('*').forEach(e => { const k = e.tagName.toLowerCase() + '.' + String(e.className || '').split(' ')[0] + '[' + Array.from(e.attributes).map(a => a.name).filter(n => n !== 'class').join(',') + ']'; sig[k] = (sig[k] || 0) + 1; }); BZ.log('servers answer tags: ' + Object.keys(sig).slice(0, 25).map(k => k + 'x' + sig[k]).join(' ')); }
     BZ.log('episode id sent: ' + epId);
     BZ.log('servers: ' + servers.map(s => s.type + ':' + s.label).join(', ') + (servers.length ? '' : ' | answer began: ' + sb.slice(0, 100).replace(/\s+/g, ' ')));
     const out = [], embeds = [];
     for (const s of servers) {
       const tag = s.type === 'dub' ? 'DUB' : (s.type === 'raw' ? 'RAW' : 'SUB'), name = tag + ' - ' + s.label;
-      let link = '';
-      for (const p of ['/api/theme/episode/sources?id=', '/ajax/v2/episode/sources?id=']) {
+      let link = s.direct || '';
+      if (!link) for (const p of ['/api/theme/episode/sources?id=', '/ajax/v2/episode/sources?id=']) {
         try {
           const jb = await this.txt(p + encodeURIComponent(s.sid), this.base + '/', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
           const j = BZ.json(jb); link = (j && (j.link || (j.data && j.data.link) || (j.result && j.result.link))) || '';
