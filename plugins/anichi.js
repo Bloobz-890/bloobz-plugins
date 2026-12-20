@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 7,
+  version: 8,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -681,7 +681,7 @@ BZ.register({
       "var a=document.querySelector('a[href*=\"p-'+E+'-'+tt+'\"]');if(a){a.click();out.dbg.push('link '+tt);return}" +
       "try{history.pushState({},'',u);window.dispatchEvent(new PopStateEvent('popstate',{state:{}}));out.dbg.push('pop '+tt)}catch(e){out.dbg.push('poperr '+e.message)}}" +
       "function wait(n,ms,cb){var t0=Date.now();(function f(){if(out.items.length>=n||Date.now()-t0>ms){cb()}else{setTimeout(f,300)}})()}" +
-      "function go(){nav('dub');wait(1,6000,function(){nav('sub');wait(2,7000,function(){out.dbg.push('items '+out.items.length+' page '+location.pathname);put();try{fetch('/bzdone?x=1')}catch(e){}})})}" +
+      "function go(){nav('dub');wait(1,5000,function(){nav('sub');wait(2,6000,function(){out.dbg.push('items '+out.items.length+' page '+location.pathname);put();try{fetch('/bzdone?x=1')}catch(e){}})})}" +
       "setTimeout(go,1500)})()";
   },
   pull(html) {
@@ -692,8 +692,8 @@ BZ.register({
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
     let r, got = null;
-    for (const host of ['https://allanime.day', 'https://allmanga.to', 'https://allanime.to', 'https://allmanga.org']) {
-      try { r = await BZ.web(host + '/bangumi/' + showId + '/p-' + ep + '-sub', { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 22000 }); }
+    for (const host of ['https://allmanga.to', 'https://allanime.to', 'https://allmanga.org']) {
+      try { r = await BZ.web(host + '/bangumi/' + showId + '/p-' + ep + '-sub', { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 19000 }); }
       catch (e) { BZ.log('watch page ' + host + ': ' + e.message); continue; }
       if (/^chrome-error/i.test(String(r.url || '')) || /chrome-error|ERR_[A-Z_]+/.test(String(r.html || '').slice(0, 3000))) { BZ.log('watch page ' + host + ': cannot be opened on this connection'); continue; }
       got = this.pull(r.html || ''); if (got) { break; }
