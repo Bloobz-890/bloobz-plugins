@@ -596,12 +596,12 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 1,
+  version: 2,
   base: 'https://allmanga.to',
   test: 'one piece',
 
   API: 'https://api.allanime.day/api',
-  H: { LIST: 'a24c500a1b765c68ae1d8dd85174931f661c71369c89b92b88b75a725afc471c', SEARCH: '60f50b84bb545fa25ee7f7c8c0adbf8f5cea40f7b1ef8501cbbff70e38589489', SHOW: 'bb263f91e5bdd048c1c978f324613aeccdfe2cbc694a419466a31edb58c0cc0b', EP: 'd405d0edd690624b66baba3068e0edc3ac90f1597d898a1ec8db4e5c43c00fec' },
+  H: { LIST: 'a24c500a1b765c68ae1d8dd85174931f661c71369c89b92b88b75a725afc471c', SEARCH: 'e42a4466d984b2c0a2cecae5dd13aa68867f634b16ee0f17b380047d14482406', SHOW: 'bb263f91e5bdd048c1c978f324613aeccdfe2cbc694a419466a31edb58c0cc0b', EP: 'd405d0edd690624b66baba3068e0edc3ac90f1597d898a1ec8db4e5c43c00fec' },
   IMG: 'https://wp.youtube-anime.com/aln.youtube-anime.com/',
 
   async gql(vars, hash, tag) {
@@ -645,7 +645,7 @@ BZ.register({
     v.page = page || 1; return this.shows(v, this.H.LIST, 'more');
   },
   async search(q, page) {
-    return this.shows({ search: { allowAdult: false, allowUnknown: false, query: q }, limit: 26, page: page || 1, translationType: 'sub', countryOrigin: 'ALL' }, this.H.SEARCH, 'search');
+    return this.shows({ search: { query: q }, limit: 26, page: page || 1, translationType: 'sub', countryOrigin: 'ALL' }, this.H.SEARCH, 'search');
   },
 
   async details(id) {
