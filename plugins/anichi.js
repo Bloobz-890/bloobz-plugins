@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 8,
+  version: 9,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -692,6 +692,11 @@ BZ.register({
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
     let r, got = null;
+    /* what a plain request gets from the site (tells a block from a page that only needs the browser) */
+    for (const u of ['https://allmanga.to/', 'https://allmanga.to/bangumi/' + showId + '/p-' + ep + '-sub']) {
+      try { const pr = await BZ.get(u, { referer: 'https://allmanga.to/' }); BZ.log('plain ' + u.replace('https://allmanga.to', '').slice(0, 30) + ': status ' + pr.status + ', ' + String(pr.body || '').length + ' chars: ' + String(pr.body || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, 160)); }
+      catch (e) { BZ.log('plain ' + u.slice(0, 40) + ': ' + e.message); }
+    }
     for (const host of ['https://allmanga.to', 'https://allanime.to', 'https://allmanga.org']) {
       try { r = await BZ.web(host + '/bangumi/' + showId + '/p-' + ep + '-sub', { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 19000 }); }
       catch (e) { BZ.log('watch page ' + host + ': ' + e.message); continue; }

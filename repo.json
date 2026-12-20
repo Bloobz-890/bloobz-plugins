@@ -77,7 +77,7 @@
    "name": "Anichi",
    "description": "Anime with sub and dub from AllAnime",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/anichi.js",
    "category": [
