@@ -253,7 +253,15 @@ const EX = {
       if (src.indexOf('//') === 0) { src = 'https:' + src; }
       let m;
       /* Dailymotion and ok.ru give one playlist that hides its sizes: list 1080p / 720p / ... like CloudStream does (only sizes that open) */
-      if ((m = src.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i) || src.match(/geo\.dailymotion\.com\/player.*video=([a-z0-9]+)/i) || src.match(/dai\.ly\/([a-z0-9]+)/i))) { return await HLSQ.many(await this.dailymotion(m[1], name, /geo\.dailymotion/i.test(src)), { verify: true }); }
+      if ((m = src.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i) || src.match(/geo\.dailymotion\.com\/player.*video=([a-z0-9]+)/i) || src.match(/dai\.ly\/([a-z0-9]+)/i))) {
+        let dm = await this.dailymotion(m[1], name, /geo\.dailymotion/i.test(src));
+        /* the phone's plain requests are refused (403 / no answer): let the hidden browser load the player and catch the playlist it opens (at most 2 tries per 90 s so a long server list stays quick) */
+        if (!dm.length) {
+          const now = Date.now(); if (!this._dmW || now - this._dmW.t > 90000) { this._dmW = { t: now, n: 0 }; }
+          if (++this._dmW.n <= 2) { dm = await this.sniff('https://www.dailymotion.com/embed/video/' + m[1], name, referer || ''); if (dm.length) { BZ.log('dailymotion: playlist caught by the hidden browser'); } }
+        }
+        return await HLSQ.many(dm, { verify: true });
+      }
       if (/ok\.ru|odnoklassniki\.ru/i.test(src)) { return await HLSQ.many(await this.okru(src, name), { verify: true }); }
       if ((m = src.match(/rumble\.com\/embed\/(v[a-z0-9]+)/i))) { return await this.rumble(m[1], name); }
       if (/vkvideo\.ru|vk\.com\/video/i.test(src)) { return await this.vk(src, name); }
@@ -565,7 +573,7 @@ const EX = {
 BZ.register({
   id: 'animexin',
   name: 'Animexin',
-  version: 36,
+  version: 37,
   base: 'https://animexin.dev',
   test: 'oriental martial academy',
 
