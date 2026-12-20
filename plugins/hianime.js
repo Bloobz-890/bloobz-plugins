@@ -525,9 +525,9 @@ const EX = {
     if (!(BZ.browse && nat)) { BZ.log('sniff ' + this.host(src) + ': this phone build has no hidden browser'); return []; }
     const tap = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.vjs-big-play-button','.play-button','#player','video','.btn-play','[aria-label=Play]','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<8)setTimeout(go,1500)}go()})()";
     let r;
-    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4'], timeout: 30000, referer: referer ? referer + '/' : undefined, js: tap }); }
+    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4', 'vtt', 'srt'], timeout: 30000, referer: referer ? referer + '/' : undefined, js: tap }); }
     catch (e) { BZ.log('sniff ' + this.host(src) + ': ' + e.message); return []; }
-    const subs = (r.media || []).filter(x => /^(vtt|srt)$/.test(x.type)).map(x => ({ lang: 'Subtitle', url: x.url }));
+    const subs = (r.media || []).filter(x => /^(vtt|srt)$/.test(x.type)).filter((x, i, l) => l.findIndex(y => y.url === x.url) === i).map(x => { const f = decodeURIComponent((x.url.split('?')[0].split('/').pop() || '').replace(/\.(vtt|srt)$/i, '')).replace(/[_-]+/g, ' ').trim(); return { lang: (f && !/^\d+$/.test(f) && f.length < 24) ? f.charAt(0).toUpperCase() + f.slice(1) : 'Subtitle', url: x.url }; });
     const out = (r.media || []).filter(x => /^(m3u8|mp4)$/.test(x.type) && !/(preview|thumb|sprite|ad[s_-])/i.test(x.url)).slice(0, 2).map(x => ({ name, url: x.url, type: x.type === 'm3u8' ? 'hls' : 'mp4', headers: { referer: this.host(r.url || src) + '/', origin: this.host(r.url || src) }, subs }));
     if (!out.length) { BZ.log('sniff ' + this.host(src) + ': no video request seen'); }
     return out;
@@ -647,7 +647,7 @@ BZ.register({
     const pi = d.querySelector('.anisc-poster img, #ani_detail div.film-poster img');
     const poster = pi ? BZ.abs(pi.getAttribute('data-src') || pi.getAttribute('src') || '', this.base) : '';
     const description = T('.film-description .text') || T('.film-description div') || T('.film-description');
-    const genres = []; d.querySelectorAll('.item.item-list a, .sgeni a').forEach(a => { const g = a.textContent.trim(); if (g && genres.indexOf(g) < 0) { genres.push(g); } });
+    const genres = []; d.querySelectorAll('.item.item-list a, .sgeni a, a[href*="/genre/"]').forEach(a => { const g = a.textContent.trim(); if (g && genres.indexOf(g) < 0) { genres.push(g); } });
     const w = d.querySelector('#wrapper[data-id], .detail_page [data-id], #ani_detail[data-id], [data-anime-id]');
     let did = (id.split('?')[0].match(/-(\d+)$/) || [])[1] || (w && (w.getAttribute('data-id') || w.getAttribute('data-anime-id'))) || (b.match(/data-id=["'](\d+)["']/) || [])[1];
     BZ.log('details: anime data-id ' + did);
