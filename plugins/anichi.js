@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 3,
+  version: 4,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -681,7 +681,7 @@ BZ.register({
       "var a=document.querySelector('a[href*=\"p-'+E+'-'+tt+'\"]');if(a){a.click();out.dbg.push('link '+tt);return}" +
       "try{history.pushState({},'',u);window.dispatchEvent(new PopStateEvent('popstate',{state:{}}));out.dbg.push('pop '+tt)}catch(e){out.dbg.push('poperr '+e.message)}}" +
       "function wait(n,ms,cb){var t0=Date.now();(function f(){if(out.items.length>=n||Date.now()-t0>ms){cb()}else{setTimeout(f,300)}})()}" +
-      "function go(){nav('sub');wait(1,12000,function(){nav('dub');wait(2,9000,function(){out.dbg.push('items '+out.items.length+' page '+location.pathname);put();try{fetch('/bzdone?x=1')}catch(e){}})})}" +
+      "function go(){nav('sub');wait(1,8000,function(){nav('dub');wait(2,5000,function(){out.dbg.push('items '+out.items.length+' page '+location.pathname);put();try{fetch('/bzdone?x=1')}catch(e){}})})}" +
       "setTimeout(go,1500)})()";
   },
   pull(html) {
@@ -692,11 +692,11 @@ BZ.register({
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
     let r;
-    try { r = await BZ.web(this.base + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 45000 }); }
+    try { r = await BZ.web(this.base + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 22000 }); }
     catch (e) { BZ.log('watch page: ' + e.message); throw new Error('Could not open the site'); }
     BZ.log('watch page: status ' + r.status + ', ' + (r.html || '').length + ' chars, ended at ' + String(r.url || '').slice(0, 60));
     const got = this.pull(r.html || '');
-    if (!got) { BZ.log('watch page: the listener did not run' + (/Just a moment|cf-turnstile/i.test(r.html || '') ? ' (Cloudflare check page)' : '')); return []; }
+    if (!got) { BZ.log('watch page: the listener did not run, page began: ' + String(r.html || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\s+/g, ' ').slice(0, 300) + (/Just a moment|cf-turnstile/i.test(r.html || '') ? ' (Cloudflare check page)' : '')); return []; }
     BZ.log('watch page: ' + got.dbg.join(', '));
     for (const it of got.items) {
       let list = [];
