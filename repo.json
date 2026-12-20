@@ -71,6 +71,23 @@
     "English sub",
     "English dub"
    ]
+  },
+  {
+   "id": "anichi",
+   "name": "Anichi",
+   "description": "Anime with sub and dub from AllAnime",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/anichi.js",
+   "category": [
+    "anime"
+   ],
+   "tags": [
+    "Anime",
+    "English sub",
+    "English dub"
+   ]
   }
  ]
 }
