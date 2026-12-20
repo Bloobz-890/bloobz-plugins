@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 2,
+  version: 3,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -667,30 +667,42 @@ BZ.register({
   hexDecode(s) { /* sources that start with "--" are hex text, every byte xor 56 */
     s = s.replace(/^--/, ''); let o = ''; for (let i = 0; i + 1 < s.length; i += 2) { o += String.fromCharCode(parseInt(s.substr(i, 2), 16) ^ 56); } return o;
   },
-  async decrypt(tb) { /* "tobeparsed": base64 = 1 byte version, 12 byte IV, cipher text, 16 byte tag; AES-256-CTR */
-    const raw = Uint8Array.from(atob(tb), c => c.charCodeAt(0));
-    const iv = new Uint8Array(16); iv.set(raw.slice(1, 13), 0); iv[15] = 2;
-    const ct = raw.slice(13, raw.length - 16);
-    const keyBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('Xot36i3lK3:v1'));
-    const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-CTR', false, ['decrypt']);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-CTR', counter: iv, length: 64 }, key, ct);
-    return new TextDecoder().decode(pt);
+  /* The site asks for the episode sources with a request it signs and encrypts itself in the page.
+     So we open the show page in the hidden browser, listen where the page decrypts its own answer, and let the page's own router
+     open the sub and dub episode pages. */
+  WATCH_JS(showId, ep) {
+    return "(function(){var S=" + JSON.stringify(showId) + ",E=" + JSON.stringify(ep) + ";var out={items:[],dbg:[]},cur='sub';" +
+      "function put(){try{var d=document.getElementById('bzout');if(!d){d=document.createElement('div');d.id='bzout';d.style.display='none';document.body.appendChild(d)}d.textContent=encodeURIComponent(JSON.stringify(out))}catch(e){}}" +
+      "function add(t){try{if(t&&String(t).indexOf('\"sourceUrls\"')>=0){out.items.push({t:cur,text:String(t)});put()}}catch(e){}}" +
+      "try{var sb=crypto.subtle,od=sb.decrypt.bind(sb);sb.decrypt=function(a,k,d){return od(a,k,d).then(function(r){try{add(new TextDecoder().decode(r))}catch(e){}return r})}}catch(e){out.dbg.push('nocrypto')}" +
+      "try{var of=window.fetch;window.fetch=function(){var a=arguments;return of.apply(this,a).then(function(r){try{r.clone().text().then(function(b){if(b.indexOf('tobeparsed')<0)add(b)})}catch(e){}return r})}}catch(e){}" +
+      "try{var xo=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(){var x=this;x.addEventListener('load',function(){try{var b=x.responseText||'';if(b.indexOf('tobeparsed')<0)add(b)}catch(e){}});return xo.apply(this,arguments)}}catch(e){}" +
+      "function nav(tt){cur=tt;var u='/bangumi/'+S+'/p-'+E+'-'+tt;try{if(window.next&&window.next.router){window.next.router.push(u);out.dbg.push('next '+tt);return}}catch(e){out.dbg.push('nexterr '+e.message)}" +
+      "var a=document.querySelector('a[href*=\"p-'+E+'-'+tt+'\"]');if(a){a.click();out.dbg.push('link '+tt);return}" +
+      "try{history.pushState({},'',u);window.dispatchEvent(new PopStateEvent('popstate',{state:{}}));out.dbg.push('pop '+tt)}catch(e){out.dbg.push('poperr '+e.message)}}" +
+      "function wait(n,ms,cb){var t0=Date.now();(function f(){if(out.items.length>=n||Date.now()-t0>ms){cb()}else{setTimeout(f,300)}})()}" +
+      "function go(){nav('sub');wait(1,12000,function(){nav('dub');wait(2,9000,function(){out.dbg.push('items '+out.items.length+' page '+location.pathname);put();try{fetch('/bzdone?x=1')}catch(e){}})})}" +
+      "setTimeout(go,1500)})()";
+  },
+  pull(html) {
+    const m = html.match(/id="bzout"[^>]*>([^<]*)</); if (!m) { return null; }
+    try { return JSON.parse(decodeURIComponent(m[1])); } catch (e) { return null; }
   },
   async streams(epId) {
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
-    for (const tt of ['sub', 'dub']) {
-      let j;
-      try { j = await this.gql({ showId, translationType: tt, episodeString: ep }, this.H.EP, 'episode ' + tt); } catch (e) { BZ.log('episode ' + tt + ': ' + e.message); continue; }
-      let d = j.data || {};
-      if (d.tobeparsed) {
-        try { const t = await this.decrypt(d.tobeparsed); d = JSON.parse(t); BZ.log('episode ' + tt + ': decrypted ' + t.length + ' chars'); }
-        catch (e) { BZ.log('episode ' + tt + ': cannot decrypt (' + e.message + ')'); continue; }
-      }
-      const ep0 = d.episode || (d.data && d.data.episode) || d;
-      const list = ep0.sourceUrls || [];
-      BZ.log('episode ' + tt + ': ' + list.length + ' sources: ' + list.map(s => s.sourceName).join(', '));
-      const tag = tt === 'dub' ? 'DUB' : 'SUB';
+    let r;
+    try { r = await BZ.web(this.base + '/bangumi/' + showId, { capture: /bzdone/, js: this.WATCH_JS(showId, ep), wait: 45000 }); }
+    catch (e) { BZ.log('watch page: ' + e.message); throw new Error('Could not open the site'); }
+    BZ.log('watch page: status ' + r.status + ', ' + (r.html || '').length + ' chars, ended at ' + String(r.url || '').slice(0, 60));
+    const got = this.pull(r.html || '');
+    if (!got) { BZ.log('watch page: the listener did not run' + (/Just a moment|cf-turnstile/i.test(r.html || '') ? ' (Cloudflare check page)' : '')); return []; }
+    BZ.log('watch page: ' + got.dbg.join(', '));
+    for (const it of got.items) {
+      let list = [];
+      try { const find = o => { if (!o || typeof o !== 'object') { return null; } if (Array.isArray(o.sourceUrls)) { return o.sourceUrls; } for (const k in o) { const x = find(o[k]); if (x) { return x; } } return null; }; list = find(JSON.parse(it.text)) || []; } catch (e) { BZ.log('answer ' + it.t + ' is not json: ' + it.text.slice(0, 80)); }
+      BZ.log('episode ' + it.t + ': ' + list.length + ' sources: ' + list.map(x => x.sourceName).join(', '));
+      const tag = it.t === 'dub' ? 'DUB' : 'SUB';
       for (const s of list) {
         let u = String(s.sourceUrl || ''), name = tag + ' - ' + (s.sourceName || 'Server');
         if (/^--/.test(u)) { u = this.hexDecode(u); }
