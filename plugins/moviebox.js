@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 20,
+  version: 21,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -100,13 +100,15 @@ BZ.register({
       try { const r = await this.raw('GET', p, '', '', true); BZ.log('MovieBox probe ' + p + ' -> ' + r.status + ' ' + String(r.body || '').slice(0, 700)); } catch (e) { BZ.log('MovieBox probe ' + p + ' failed: ' + e.message); }
     }
   },
+  /* switched off until you tick them in Settings > Sections */
+  OFF: ['In Cinema', 'South Indian', 'Reality TV'],
   hostIdx: 0, build: 0, token: '',
   /* shown in Settings > Repositories > MovieBox > Settings (same idea as the CloudStream plugin's settings) */
   get settings() {
     return [
       { key: 'host', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },
       { key: 'lang', title: 'Preferred language (listed first)', type: 'choice', options: [{ v: '', label: 'Best quality first' }, { v: 'hindi', label: 'Hindi' }, { v: 'english', label: 'English' }, { v: 'original', label: 'Original (native audio)' }] },
-      { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])) }
+      { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])), hiddenDefault: this.OFF.concat(this.extras().map(r => r[0])) }
     ];
   },
   /* readable server names: "ptbr dub" -> "Portuguese (BR) dub", the title's own audio -> "Original (native)" */
@@ -264,9 +266,9 @@ BZ.register({
     const rows = [];
     await this.login().catch(e => { throw e; });
     const st = BZ.pref('moviebox', 'sections', null) || {}, hidden = st.hidden || [], order = st.order || [];
-    const xs = this.extras(), off = (st.order || []).some(n => xs.some(x => x[0] === n)) ? hidden : xs.map(r => r[0]);
+    const xs = this.extras(), dflt = this.OFF.concat(xs.map(r => r[0])), off = st.order ? hidden : dflt;
     this.probe();
-    const list = this.ROWS.filter(r => hidden.indexOf(r[0]) < 0).sort((a, b) => { const x = order.indexOf(a[0]), y = order.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+    const list = this.ROWS.filter(r => off.indexOf(r[0]) < 0).sort((a, b) => { const x = order.indexOf(a[0]), y = order.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
     if (!list.length) { throw new Error('All MovieBox home sections are hidden (Settings > MovieBox > Settings)'); }
     await Promise.all(list.map(async ([title, tab, cat], i) => {
       try {
@@ -279,12 +281,11 @@ BZ.register({
       try { const items = await this.browse(x[1], x[2], x[3]); if (items.length) { rows[100 + k] = { title: x[0], items }; } else { BZ.log('MovieBox ' + x[0] + ': empty'); } }
       catch (e) { BZ.log('MovieBox ' + x[0] + ': ' + e.message); }
     }));
-    /* one Anime collection, first in Featured: everything MovieBox finds for "anime" */
+    /* one Anime collection, first in Featured: the Animation genre (movies and series), recent first, adult titles left out */
     try {
-      const seen = {}, items = [];
-      for (const q of ['anime', 'anime series']) {
-        for (const x of await this.search(q, 1)) { if (!seen[x.id]) { seen[x.id] = 1; items.push(x); } }
-      }
+      const seen = {}, items = [], lists = [];
+      for (const ch of [1, 2]) { try { lists.push(await this.browse(ch, 'genre', 'Animation')); } catch (e) { BZ.log('MovieBox animation ' + ch + ': ' + e.message); lists.push([]); } }
+      for (let i = 0; i < 20; i++) { lists.forEach(l => { const x = l[i]; if (x && !x.adult && !/uncensor|hentai|erotic/i.test(x.title) && !seen[x.id]) { seen[x.id] = 1; items.push(x); } }); }
       if (items.length >= 3) { rows[0] = { title: 'Anime', items: items.slice(0, 20), featured: true }; }
     } catch (e) { BZ.log('MovieBox anime: ' + e.message); }
     const r = rows.filter(Boolean);
