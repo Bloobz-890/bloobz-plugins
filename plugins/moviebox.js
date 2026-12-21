@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 23,
+  version: 24,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -112,9 +112,9 @@ BZ.register({
   /* shown in Settings > Repositories > MovieBox > Settings (same idea as the CloudStream plugin's settings) */
   get settings() {
     return [
-      { key: 'host', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },
-      { key: 'lang', title: 'Preferred language (listed first)', type: 'choice', options: [{ v: '', label: 'Best quality first' }, { v: 'hindi', label: 'Hindi' }, { v: 'english', label: 'English' }, { v: 'original', label: 'Original (native audio)' }] },
-      { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])), hiddenDefault: this.OFF.concat(this.extras().map(r => r[0])) }
+      { key: 'host', label: 'Server', group: 'Connection', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },
+      { key: 'lang', label: 'Preferred language', group: 'Content', title: 'Preferred language (listed first)', type: 'choice', options: [{ v: '', label: 'Best quality first' }, { v: 'hindi', label: 'Hindi' }, { v: 'english', label: 'English' }, { v: 'original', label: 'Original (native audio)' }] },
+      { key: 'sections', label: 'Home sections', group: 'Home', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])), hiddenDefault: this.OFF.concat(this.extras().map(r => r[0])) }
     ];
   },
   /* readable server names: "ptbr dub" -> "Portuguese (BR) dub", the title's own audio -> "Original (native)" */
