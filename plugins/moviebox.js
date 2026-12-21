@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 17,
+  version: 18,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -78,13 +78,35 @@ BZ.register({
     ['Top Series', 5, '719331337777440448'], ['Asian Drama', 5, '1976033493293449744'], ['Western TV', 5, '3910636007619709856'],
     ['Turkish Drama', 5, '5177200225164885656'], ['Indian Drama', 5, '4903182713986896328'], ['Reality TV', 5, '1255898847918934600']
   ],
+  /* more sections (shown in Settings > Sections, hidden until you tick them): browse by country and genre. channelId 1 = movies, 2 = series */
+  COUNTRIES: ['Indian', 'USA', 'Japan', 'China', 'Philippines', 'Thailand', 'Nollywood', 'South Korean'],
+  GENRES: ['Action', 'Crime', 'Comedy', 'Drama', 'Horror', 'Romance', 'Sci-Fi', 'Thriller', 'Animation', 'Fantasy', 'Adventure', 'Mystery'],
+  extras() {
+    const o = [];
+    this.COUNTRIES.forEach(c => { o.push([c + ' (Movies)', 1, 'country', c]); o.push([c + ' (Series)', 2, 'country', c]); });
+    this.GENRES.forEach(g => { o.push([g + ' (Movies)', 1, 'genre', g]); o.push([g + ' (Series)', 2, 'genre', g]); });
+    return o;
+  },
+  async browse(ch, key, val) {
+    const body = { page: 1, perPage: 18, channelId: ch, classify: 'All', country: 'All', genre: 'All', sort: 'ForYou', year: 'All' };
+    body[key] = val;
+    const d = await this.call('POST', '/wefeed-mobile-bff/subject-api/list', JSON.stringify(body), 'application/json; charset=utf-8');
+    return this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
+  },
+  /* once per run: ask the server which section lists it knows, and write the answers to the plugin log */
+  async probe() {
+    if (this._probed) { return; } this._probed = 1;
+    for (const p of ['/wefeed-mobile-bff/tab-operating?page=1&tabId=0&version=2', '/wefeed-mobile-bff/tab/ranking-list?tabId=0&categoryType=0&page=1&perPage=3', '/wefeed-mobile-bff/subject-api/filter-items?channelId=1', '/wefeed-mobile-bff/subject-api/list-filter?channelId=1']) {
+      try { const r = await this.raw('GET', p, '', '', true); BZ.log('MovieBox probe ' + p + ' -> ' + r.status + ' ' + String(r.body || '').slice(0, 700)); } catch (e) { BZ.log('MovieBox probe ' + p + ' failed: ' + e.message); }
+    }
+  },
   hostIdx: 0, build: 0, token: '',
   /* shown in Settings > Repositories > MovieBox > Settings (same idea as the CloudStream plugin's settings) */
   get settings() {
     return [
       { key: 'host', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },
       { key: 'lang', title: 'Preferred language (listed first)', type: 'choice', options: [{ v: '', label: 'Best quality first' }, { v: 'hindi', label: 'Hindi' }, { v: 'english', label: 'English' }, { v: 'original', label: 'Original (native audio)' }] },
-      { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]) }
+      { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])) }
     ];
   },
   /* readable server names: "ptbr dub" -> "Portuguese (BR) dub", the title's own audio -> "Original (native)" */
@@ -235,6 +257,8 @@ BZ.register({
     const rows = [];
     await this.login().catch(e => { throw e; });
     const st = BZ.pref('moviebox', 'sections', null) || {}, hidden = st.hidden || [], order = st.order || [];
+    const xs = this.extras(), off = (st.order || []).some(n => xs.some(x => x[0] === n)) ? hidden : xs.map(r => r[0]);
+    this.probe();
     const list = this.ROWS.filter(r => hidden.indexOf(r[0]) < 0).sort((a, b) => { const x = order.indexOf(a[0]), y = order.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
     if (!list.length) { throw new Error('All MovieBox home sections are hidden (Settings > MovieBox > Settings)'); }
     await Promise.all(list.map(async ([title, tab, cat], i) => {
@@ -243,6 +267,10 @@ BZ.register({
         const items = this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
         if (items.length) { rows[i + 1] = { title, items, featured: tab === 5 }; }
       } catch (e) { BZ.log('MovieBox row ' + title + ': ' + e.message); }
+    }));
+    await Promise.all(xs.filter(x => off.indexOf(x[0]) < 0).map(async (x, k) => {
+      try { const items = await this.browse(x[1], x[2], x[3]); if (items.length) { rows[100 + k] = { title: x[0], items }; } else { BZ.log('MovieBox ' + x[0] + ': empty'); } }
+      catch (e) { BZ.log('MovieBox ' + x[0] + ': ' + e.message); }
     }));
     /* one Anime collection, first in Featured: everything MovieBox finds for "anime" */
     try {
