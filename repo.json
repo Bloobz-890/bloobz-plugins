@@ -94,7 +94,7 @@
    "name": "MovieBox",
    "description": "Movies and series, Hindi and English dubs",
    "lang": "en",
-   "version": 18,
+   "version": 19,
    "status": "beta",
    "url": "plugins/moviebox.js",
    "category": [

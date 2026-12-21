@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 18,
+  version: 19,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -106,6 +106,7 @@ BZ.register({
     return [
       { key: 'host', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },
       { key: 'lang', title: 'Preferred language (listed first)', type: 'choice', options: [{ v: '', label: 'Best quality first' }, { v: 'hindi', label: 'Hindi' }, { v: 'english', label: 'English' }, { v: 'original', label: 'Original (native audio)' }] },
+      { key: 'adult', title: 'Show adult content (off = posters of flagged titles are blurred)', type: 'toggle', default: false },
       { key: 'sections', title: 'Home sections (show, hide, reorder)', type: 'sections', items: this.ROWS.map(r => r[0]).concat(this.extras().map(r => r[0])) }
     ];
   },
@@ -245,7 +246,14 @@ BZ.register({
   },
 
   pic(s) { const c = (s && (s.cover || s.stills || s.image)) || {}; return (typeof c === 'string' ? c : c.url) || ''; },
-  card(s) { return { id: String(s.subjectId), title: s.title || '', poster: this.pic(s), badge: s.subjectType === 2 ? 'Series' : (s.imdbRatingValue ? '★ ' + s.imdbRatingValue : '') }; },
+  /* adult titles: by MovieBox's own tags and by words in the name; their posters are blurred unless "Show adult content" is on */
+  isAdult(s) {
+    const t = [s.title, s.genre, s.genres, s.tags, s.tag, s.corner, s.categoryName, s.subtitle].map(x => Array.isArray(x) ? x.join(' ') : String(x || '')).join(' ');
+    const hit = /\b(adult|erotic\w*|hentai|porn\w*|xxx|nude|nudity|softcore|18\+|sexy|sex)\b/i.test(t) || s.adult === true || s.isAdult === true || s.restrictLevel > 0 || s.ageRating >= 18;
+    if (hit) { BZ.log('MovieBox sensitive: ' + (s.title || '')); }
+    return hit;
+  },
+  card(s) { const c = { id: String(s.subjectId), title: s.title || '', poster: this.pic(s), badge: s.subjectType === 2 ? 'Series' : (s.imdbRatingValue ? '★ ' + s.imdbRatingValue : '') }; if (!BZ.pref('moviebox', 'adult', false) && this.isAdult(s)) { c.adult = true; } return c; },
   subjects(d) {
     const out = [];
     const take = e => { if (!e) { return; } if (Array.isArray(e)) { e.forEach(take); return; } if (e.subjectId) { out.push(e); } else { take(e.subjects); take(e.subject); take(e.items); } };
