@@ -88,6 +88,24 @@
     "English sub",
     "English dub"
    ]
+  },
+  {
+   "id": "moviebox",
+   "name": "MovieBox",
+   "description": "Movies and series, Hindi and English dubs",
+   "lang": "en",
+   "version": 16,
+   "status": "beta",
+   "url": "plugins/moviebox.js",
+   "category": [
+    "movies"
+   ],
+   "tags": [
+    "Movies",
+    "Series",
+    "Hindi dub",
+    "English"
+   ]
   }
  ]
 }
