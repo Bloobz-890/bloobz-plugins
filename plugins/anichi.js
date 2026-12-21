@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 9,
+  version: 10,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -692,9 +692,9 @@ BZ.register({
     const i = epId.lastIndexOf('|'), showId = epId.slice(0, i), ep = epId.slice(i + 1);
     const out = [], embeds = [];
     let r, got = null;
-    /* what a plain request gets from the site (tells a block from a page that only needs the browser) */
-    for (const u of ['https://allmanga.to/', 'https://allmanga.to/bangumi/' + showId + '/p-' + ep + '-sub']) {
-      try { const pr = await BZ.get(u, { referer: 'https://allmanga.to/' }); BZ.log('plain ' + u.replace('https://allmanga.to', '').slice(0, 30) + ': status ' + pr.status + ', ' + String(pr.body || '').length + ' chars: ' + String(pr.body || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, 160)); }
+    /* a plain request first: if the phone has to reach the site another way, the app learns it here and the hidden browser then uses the same way */
+    for (const u of ['https://allmanga.to/']) {
+      try { const pr = await BZ.nat(u, { method: 'GET', headers: { referer: 'https://allmanga.to/' }, timeout: 9000 }); BZ.log('plain ' + u.replace('https://allmanga.to', '/').slice(0, 30) + ': status ' + pr.status + ', ' + String(pr.body || '').length + ' chars: ' + String(pr.body || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, 120)); }
       catch (e) { BZ.log('plain ' + u.slice(0, 40) + ': ' + e.message); }
     }
     for (const host of ['https://allmanga.to', 'https://allanime.to', 'https://allmanga.org']) {
