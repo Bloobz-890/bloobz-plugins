@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 22,
+  version: 23,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -305,6 +305,41 @@ BZ.register({
     return this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
   },
 
+  /* episode pictures, titles, descriptions, ratings: use whatever MovieBox sends (season data, or an episode list) */
+  async epInfo(id, seasons) {
+    const out = {};
+    const pick = (o, ks) => { for (const k of ks) { const v = o && o[k]; if (v != null && v !== '') { return typeof v === 'object' ? (v.url || '') : v; } } return ''; };
+    const take = (se, list) => {
+      (Array.isArray(list) ? list : []).forEach((x, i) => {
+        if (!x || typeof x !== 'object') { return; }
+        const n = Number(pick(x, ['ep', 'episode', 'epNum', 'episodeNum', 'number', 'index'])) || i + 1;
+        const key = (seasons.length > 1 ? se + 'x' : '1x') + n; const k2 = seasons.length > 1 ? key : se + 'x' + n;
+        const t = String(pick(x, ['title', 'name', 'epName', 'episodeName']) || '').trim();
+        out[k2] = {
+          title: /^(episode|ep\.?)\s*\d+$/i.test(t) ? '' : t,
+          thumb: pick(x, ['cover', 'still', 'stills', 'thumbnail', 'thumb', 'image', 'img', 'poster']),
+          overview: String(pick(x, ['description', 'desc', 'overview', 'synopsis', 'intro']) || '').trim(),
+          rating: pick(x, ['imdbRatingValue', 'rating', 'score', 'voteAverage']),
+          date: pick(x, ['releaseDate', 'airDate', 'date', 'publishTime', 'createTime']),
+          duration: pick(x, ['duration', 'runtime', 'length'])
+        };
+      });
+    };
+    seasons.forEach(s => { ['episodes', 'epList', 'episodeList', 'list', 'items'].forEach(k => { if (Array.isArray(s[k])) { take(s.se, s[k]); } }); });
+    if (!Object.keys(out).length) {
+      const tries = ['/wefeed-mobile-bff/subject-api/episode-list?subjectId=' + id + '&se=', '/wefeed-mobile-bff/subject-api/episodes?subjectId=' + id + '&se='];
+      for (const t of tries) {
+        try {
+          const d = await this.call('GET', t + (seasons[0].se || 1) + '&page=1&perPage=100');
+          BZ.log('MovieBox episode answer ' + t.split('?')[0].split('/').pop() + ': ' + JSON.stringify(d).slice(0, 500));
+          const l = d.episodes || d.list || d.items || d.epList || (Array.isArray(d) ? d : null);
+          if (l) { take(seasons[0].se || 1, l); if (Object.keys(out).length) { break; } }
+        } catch (e) { BZ.log('MovieBox episode list ' + t.split('?')[0].split('/').pop() + ': ' + e.message); }
+      }
+    }
+    BZ.log('MovieBox episode info for ' + Object.keys(out).length + ' episodes');
+    return out;
+  },
   async details(id) {
     const d = await this.call('GET', '/wefeed-mobile-bff/subject-api/get?subjectId=' + encodeURIComponent(id));
     const dubs = (d.dubs || []).filter(x => x && x.subjectId && x.subjectId !== id).map(x => x.subjectId + ':' + (x.lanName || 'Dub').replace(/[|:,]/g, ' ')).join(',');
@@ -317,7 +352,9 @@ BZ.register({
         this.rotate('season list has no episodes');
       }
       if (!seasons.length) { seasons = [{ se: 1, maxEp: 1 }]; }
-      seasons.forEach(s => { for (let e = 1; e <= (s.maxEp || 1); e++) { eps.push({ id: id + '|' + s.se + '|' + e + '|' + dubs, number: seasons.length > 1 ? s.se + 'x' + e : String(e), title: seasons.length > 1 ? 'Season ' + s.se + ' · Episode ' + e : 'Episode ' + e }); } });
+      try { BZ.log('MovieBox season data: ' + JSON.stringify(seasons[0]).slice(0, 600)); } catch (e) {}
+      const info = await this.epInfo(id, seasons);
+      seasons.forEach(s => { for (let e = 1; e <= (s.maxEp || 1); e++) { const x = info[s.se + 'x' + e] || {}; eps.push(Object.assign({ id: id + '|' + s.se + '|' + e + '|' + dubs, number: seasons.length > 1 ? s.se + 'x' + e : String(e), title: seasons.length > 1 ? 'Season ' + s.se + ' · Episode ' + e : 'Episode ' + e }, x.title ? { title: x.title } : {}, x.thumb ? { thumb: x.thumb } : {}, x.overview ? { overview: x.overview } : {}, x.rating ? { rating: x.rating } : {}, x.date ? { date: x.date } : {}, x.duration ? { duration: x.duration } : {})); } });
     } else { eps.push({ id: id + '|0|0|' + dubs, number: '1', title: d.title || 'Movie' }); }
     return {
       title: d.title || '', poster: this.pic(d), description: String(d.description || '').trim(),
