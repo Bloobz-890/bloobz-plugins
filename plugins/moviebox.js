@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 21,
+  version: 22,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -87,11 +87,17 @@ BZ.register({
     this.GENRES.forEach(g => { o.push([g + ' (Movies)', 1, 'genre', g]); o.push([g + ' (Series)', 2, 'genre', g]); });
     return o;
   },
-  async browse(ch, key, val) {
-    const body = { page: 1, perPage: 18, channelId: ch, classify: 'All', country: 'All', genre: 'All', sort: 'ForYou', year: 'All' };
-    body[key] = val;
-    const d = await this.call('POST', '/wefeed-mobile-bff/subject-api/list', JSON.stringify(body), 'application/json; charset=utf-8');
-    return this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
+  async browse(ch, key, val, pages) {
+    const one = async pg => {
+      const body = { page: pg, perPage: 18, channelId: ch, classify: 'All', country: 'All', genre: 'All', sort: 'ForYou', year: 'All' };
+      body[key] = val;
+      const d = await this.call('POST', '/wefeed-mobile-bff/subject-api/list', JSON.stringify(body), 'application/json; charset=utf-8');
+      return this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
+    };
+    const out = [], seen = {};
+    const all = await Promise.all(Array.from({ length: pages || 1 }, (_, i) => one(i + 1).catch(e => { BZ.log('MovieBox page ' + (i + 1) + ': ' + e.message); return []; })));
+    all.forEach(l => l.forEach(x => { if (!seen[x.id]) { seen[x.id] = 1; out.push(x); } }));
+    return out;
   },
   /* once per run: ask the server which section lists it knows, and write the answers to the plugin log */
   async probe() {
@@ -272,7 +278,7 @@ BZ.register({
     if (!list.length) { throw new Error('All MovieBox home sections are hidden (Settings > MovieBox > Settings)'); }
     await Promise.all(list.map(async ([title, tab, cat], i) => {
       try {
-        const d = await this.call('GET', '/wefeed-mobile-bff/tab/ranking-list?tabId=' + tab + '&categoryType=' + cat + '&page=1&perPage=18&restrictKid=false');
+        const d = await this.call('GET', '/wefeed-mobile-bff/tab/ranking-list?tabId=' + tab + '&categoryType=' + cat + '&page=1&perPage=40&restrictKid=false');
         const items = this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
         if (items.length) { rows[i + 1] = { title, items, featured: tab === 5 }; }
       } catch (e) { BZ.log('MovieBox row ' + title + ': ' + e.message); }
@@ -284,9 +290,9 @@ BZ.register({
     /* one Anime collection, first in Featured: the Animation genre (movies and series), recent first, adult titles left out */
     try {
       const seen = {}, items = [], lists = [];
-      for (const ch of [1, 2]) { try { lists.push(await this.browse(ch, 'genre', 'Animation')); } catch (e) { BZ.log('MovieBox animation ' + ch + ': ' + e.message); lists.push([]); } }
-      for (let i = 0; i < 20; i++) { lists.forEach(l => { const x = l[i]; if (x && !x.adult && !/uncensor|hentai|erotic/i.test(x.title) && !seen[x.id]) { seen[x.id] = 1; items.push(x); } }); }
-      if (items.length >= 3) { rows[0] = { title: 'Anime', items: items.slice(0, 20), featured: true }; }
+      for (const ch of [1, 2]) { try { lists.push(await this.browse(ch, 'genre', 'Animation', 6)); } catch (e) { BZ.log('MovieBox animation ' + ch + ': ' + e.message); lists.push([]); } }
+      for (let i = 0; i < 120; i++) { lists.forEach(l => { const x = l[i]; if (x && !x.adult && !/uncensor|hentai|erotic/i.test(x.title) && !seen[x.id]) { seen[x.id] = 1; items.push(x); } }); }
+      if (items.length >= 3) { rows[0] = { title: 'Anime', items: items.slice(0, 150), featured: true }; }
     } catch (e) { BZ.log('MovieBox anime: ' + e.message); }
     const r = rows.filter(Boolean);
     if (!r.length) { throw new Error('MovieBox home is empty (see the plugin log)'); }
