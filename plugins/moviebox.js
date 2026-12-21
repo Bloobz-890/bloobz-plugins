@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 16,
+  version: 17,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -241,9 +241,17 @@ BZ.register({
       try {
         const d = await this.call('GET', '/wefeed-mobile-bff/tab/ranking-list?tabId=' + tab + '&categoryType=' + cat + '&page=1&perPage=18&restrictKid=false');
         const items = this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
-        if (items.length) { rows[i] = { title, items }; }
+        if (items.length) { rows[i + 1] = { title, items, featured: tab === 5 }; }
       } catch (e) { BZ.log('MovieBox row ' + title + ': ' + e.message); }
     }));
+    /* one Anime collection, first in Featured: everything MovieBox finds for "anime" */
+    try {
+      const seen = {}, items = [];
+      for (const q of ['anime', 'anime series']) {
+        for (const x of await this.search(q, 1)) { if (!seen[x.id]) { seen[x.id] = 1; items.push(x); } }
+      }
+      if (items.length >= 3) { rows[0] = { title: 'Anime', items: items.slice(0, 20), featured: true }; }
+    } catch (e) { BZ.log('MovieBox anime: ' + e.message); }
     const r = rows.filter(Boolean);
     if (!r.length) { throw new Error('MovieBox home is empty (see the plugin log)'); }
     return { rows: r };
