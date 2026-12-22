@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 14,
+    version: 15,
     base: BASE,
 
     async api(path, extra) {
@@ -297,8 +297,23 @@
         let base = slot(data, dl, 'base'); if (!(typeof base === 'string' && base.indexOf('https://') === 0)) { base = FLIX; }
         const res = String(slot(data, video, 'resolution') || ''), size = String(slot(data, video, 'sizeHuman') || '');
         /* asking for progress also starts the build on their side */
-        BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead).catch(() => {});
-        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url: base + '/download/' + fileId + '?token=' + token };
+        const url = base + '/download/' + fileId + '?token=' + token;
+        let status = '';
+        try {
+          const pr = await Promise.race([BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead), new Promise(res => setTimeout(() => res({ status: 0, body: '' }), 6000))]);
+          const all = String(pr.body || '').match(/"status":"(\w+)"/g) || []; status = all.length ? all[all.length - 1].replace(/"status":"|"/g, '') : String(pr.status || 'no answer');
+        } catch (e) { status = 'error'; }
+        /* the file is built on their side: wait until a small range request is answered, so the player does not meet a 404 */
+        let ready = false, code = 0;
+        for (let t = 0; t < 6 && !ready; t++) {
+          try {
+            const rr = await Promise.race([BZ.nat(url, { method: 'GET', headers: { range: 'bytes=0-1', referer: FLIX + '/' }, ua: FUA }), new Promise(res => setTimeout(() => res({ status: 0 }), 4000))]);
+            code = rr.status; ready = code === 200 || code === 206;
+          } catch (e) { code = -1; }
+          if (!ready) { await new Promise(res => setTimeout(res, 2500)); }
+        }
+        BZ.log('ReAnime file ' + fileId + ' build ' + status + ', first bytes answer ' + code + (ready ? ' (ready)' : ' (not ready yet)'));
+        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url, ready };
       };
       const embeds = [];
       servers.forEach(server => {
@@ -317,7 +332,7 @@
             const f = await flixFile(em.eid, v);
             if (gotFile[f.fileId]) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': same file as another server, skipped'); return; } gotFile[f.fileId] = 1;
             BZ.log('ReAnime ' + em.name + ' variant ' + v + ': file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p');
-            out.push({ name: em.name + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
+            out.push({ name: em.name + (f.size ? ' ' + f.size : '') + (f.ready ? '' : ' (preparing)'), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
           } catch (e) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': ' + e.message); }
         }));
       }));

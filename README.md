@@ -25,7 +25,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | KissKH | v9 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
 | Animesalt | v7 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
 | AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
-| ReAnime | v14 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the CloudStream plugin |
+| ReAnime | v15 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the CloudStream plugin |
 
 ## Featured collections
 
