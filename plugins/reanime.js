@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 13,
+    version: 14,
     base: BASE,
 
     async api(path, extra) {
@@ -315,7 +315,7 @@
         await Promise.all([em.vv].map(async v => {
           try {
             const f = await flixFile(em.eid, v);
-            if (gotFile[f.fileId]) { return; } gotFile[f.fileId] = 1;
+            if (gotFile[f.fileId]) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': same file as another server, skipped'); return; } gotFile[f.fileId] = 1;
             BZ.log('ReAnime ' + em.name + ' variant ' + v + ': file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p');
             out.push({ name: em.name + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
           } catch (e) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': ' + e.message); }
