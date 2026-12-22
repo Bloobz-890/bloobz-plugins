@@ -25,21 +25,17 @@
     let nat = false; try { nat = !!(window.BZNet && String(window.BZNet.caps()).indexOf('webx') >= 0); } catch (e) { }
     if (!(BZ.browse && nat)) { BZ.log('ReAnime sniff: this phone build has no hidden browser'); return []; }
     const tap = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.vjs-big-play-button','.play-button','#player','video','.btn-play','[aria-label=Play]','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<8)setTimeout(go,1500)}go()})()";
-    let r;
-    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4', 'vtt', 'srt'], timeout: 14000, referer: BASE + '/', js: tap }); }
+    const js = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.art-state','.art-icon-state','.vjs-big-play-button','.play-button','#player','video','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<5)setTimeout(go,1200)}go();setTimeout(function(){try{var n=performance.getEntriesByType('resource').map(function(r){return r.name}).filter(function(u){return !/\\.(css|png|jpe?g|gif|svg|woff2?|ico)(\\?|$)/i.test(u)});var d=document.createElement('pre');d.id='bzres';d.textContent=n.join('\\n');document.body.appendChild(d)}catch(x){}},7000)})()";
+    let w;
+    try { w = await BZ.web(src, { capture: /\.(m3u8|mp4|mpd)(\?|#|$)/i, js, wait: 10500, referer: BASE + '/' }); }
     catch (e) { BZ.log('ReAnime sniff ' + name + ': ' + e.message); return []; }
     const host = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
-    const subs = (r.media || []).filter(x => /^(vtt|srt)$/.test(x.type)).filter((x, i, l) => l.findIndex(y => y.url === x.url) === i).map(x => { const f = decodeURIComponent((x.url.split('?')[0].split('/').pop() || '').replace(/\.(vtt|srt)$/i, '')).replace(/[_-]+/g, ' ').trim(); return { lang: (f && !/^\d+$/.test(f) && f.length < 24) ? f.charAt(0).toUpperCase() + f.slice(1) : 'Subtitle', url: x.url }; });
-    const out = (r.media || []).filter(x => /^(m3u8|mp4)$/.test(x.type) && !/(preview|thumb|sprite|ad[s_-])/i.test(x.url)).slice(0, 2).map(x => ({ url: x.url, type: x.type === 'm3u8' ? 'hls' : 'mp4', origin: host(r.url || src), subs }));
-    if (!out.length) {
-      BZ.log('ReAnime sniff ' + name + ': no video request seen; listing every request the page makes');
-      try {
-        const js = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.art-state','.art-icon-state','.vjs-big-play-button','.play-button','#player','video','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<6)setTimeout(go,1200)}go();setTimeout(function(){try{var n=performance.getEntriesByType('resource').map(function(r){return r.name}).filter(function(u){return !/\\.(css|png|jpe?g|gif|svg|woff2?|ico)(\\?|$)/i.test(u)});var d=document.createElement('pre');d.id='bzres';d.textContent=n.join('\\n');document.body.appendChild(d)}catch(x){}},8000)})()";
-        const w = await BZ.web(src, { capture: /bzdone-never/, js, wait: 11000, referer: BASE + '/' });
-        const m = /<pre id="bzres">([\s\S]*?)<\/pre>/.exec(String((w && w.html) || ''));
-        BZ.log('ReAnime ' + name + ' requests: ' + (m ? m[1].replace(/&amp;/g, '&').split('\n').map(x => x.slice(0, 140)).join(' | ').slice(0, 1800) : 'none listed (html ' + String((w && w.html) || '').length + ' bytes)'));
-      } catch (e) { BZ.log('ReAnime request list failed: ' + e.message); }
-    }
+    const html = String((w && w.html) || '');
+    const m = /<pre id="bzres">([\s\S]*?)<\/pre>/.exec(html);
+    const seen = (w && w.urls) || [];
+    const all = seen.concat(m ? m[1].replace(/&amp;/g, '&').split('\n') : []).filter(Boolean);
+    const out = all.filter((u, i, l) => /\.(m3u8|mp4)(\?|#|$)/i.test(u) && !/(preview|thumb|sprite|ad[s_-])/i.test(u) && l.indexOf(u) === i).slice(0, 2).map(u => ({ url: u, type: /\.m3u8/i.test(u) ? 'hls' : 'mp4', origin: host((w && w.url) || src), subs: [] }));
+    if (!out.length) { BZ.log('ReAnime ' + name + ' no video seen. requests: ' + (m ? m[1].replace(/&amp;/g, '&').split('\n').map(x => x.slice(0, 140)).join(' | ').slice(0, 1800) : 'none listed (html ' + html.length + ' bytes)')); }
     return out;
   };
   const mediaIds = body => {
@@ -57,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 8,
+    version: 9,
     base: BASE,
 
     async api(path, extra) {
