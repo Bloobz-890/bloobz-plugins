@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 12,
+    version: 13,
     base: BASE,
 
     async api(path, extra) {
@@ -305,19 +305,19 @@
         const link = unesc(server.dataLink || server.url || server.link || '');
         if (!link || seen[link]) { return; }
         seen[link] = 1;
-        let eid = ''; try { eid = new URL(link).pathname.split('/').filter(Boolean).pop() || ''; } catch (e) { }
-        embeds.push({ name: server.serverName || server.name || 'Server', link, eid });
+        let eid = '', vv = 0; try { const u = new URL(link); eid = u.pathname.split('/').filter(Boolean).pop() || ''; vv = Number(u.searchParams.get('v')) || 0; } catch (e) { }
+        embeds.push({ name: server.serverName || server.name || 'Server', link, eid, vv });
       });
       BZ.log('ReAnime embeds: ' + embeds.map(e => e.name + ' ' + e.link.replace(/^https?:\/\//, '').slice(0, 60)).join(' | '));
       const gotFile = {};
       await Promise.all(embeds.map(async em => {
         if (!em.eid) { return; }
-        await Promise.all([0, 1].map(async v => {
+        await Promise.all([em.vv].map(async v => {
           try {
             const f = await flixFile(em.eid, v);
             if (gotFile[f.fileId]) { return; } gotFile[f.fileId] = 1;
             BZ.log('ReAnime ' + em.name + ' variant ' + v + ': file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p');
-            out.push({ name: 'ReAnime ' + em.name + (v ? ' Hardsub' : ' Sub and Dub') + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
+            out.push({ name: em.name + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
           } catch (e) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': ' + e.message); }
         }));
       }));
