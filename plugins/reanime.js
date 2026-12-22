@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 11,
+    version: 12,
     base: BASE,
 
     async api(path, extra) {
@@ -281,64 +281,48 @@
       }
 
       const out = [], seen = {};
-      /* the player pages may only start when they sit inside the real episode page: load that page itself once and catch the video from the frame it opens */
-      this._sn = 1;
-      try {
-        const ep0 = await sniff(BASE + url, 'ReAnime episode page');
-        ep0.forEach((c, i) => out.push({ name: 'Main' + (ep0.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || BASE) + '/', origin: c.origin || BASE, ua: UA } }));
-      } catch (e) { BZ.log('ReAnime episode page sniff: ' + e.message); }
-      await Promise.all(servers.map(async server => {
+      /* FlixCloud download files (the same files the CloudStream plugin plays): the embed id gives a data page that holds a file id and a token */
+      const FLIX = 'https://flixcloud.cc', FUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+      const fhead = { referer: FLIX + '/', ua: FUA };
+      const slot = (data, slots, key) => { const i = slots && slots[key]; return typeof i === 'number' ? data[i] : undefined; };
+      const flixFile = async (embedId, variant) => {
+        const r = await Promise.race([BZ.get(FLIX + '/d/' + embedId + '/__data.json?v=' + variant, fhead), new Promise(res => setTimeout(() => res({ status: 0, body: '' }), 15000))]);
+        if (r.status < 200 || r.status >= 300) { throw new Error('data page ' + r.status); }
+        const root = JSON.parse(r.body), data = (root.nodes && root.nodes[1] && root.nodes[1].data) || null;
+        if (!data) { throw new Error('data page has no data'); }
+        const slots = data[0], video = slot(data, slots, 'video'), dl = slot(data, slots, 'download');
+        const fileId = slot(data, video, 'fileId'), token = slot(data, dl, 'token');
+        if (!fileId || !token) { throw new Error('no file id or token'); }
+        if (slot(data, dl, 'disabled') === true) { throw new Error('download switched off'); }
+        let base = slot(data, dl, 'base'); if (!(typeof base === 'string' && base.indexOf('https://') === 0)) { base = FLIX; }
+        const res = String(slot(data, video, 'resolution') || ''), size = String(slot(data, video, 'sizeHuman') || '');
+        /* asking for progress also starts the build on their side */
+        BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead).catch(() => {});
+        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url: base + '/download/' + fileId + '?token=' + token };
+      };
+      const embeds = [];
+      servers.forEach(server => {
         const link = unesc(server.dataLink || server.url || server.link || '');
-        if (!link) { return; }
-        if (seen[link]) { return; }
+        if (!link || seen[link]) { return; }
         seen[link] = 1;
-        const name = server.serverName || server.name || 'Server';
-
-        let media = [];
-        let origin = '';
-        try {
-          const parsed = new URL(link);
-          if (/^https?:$/.test(parsed.protocol)) { origin = parsed.origin; }
-        } catch (e) { /* invalid links use the web fallback */ }
-        if (origin && typeof BZ.nat === 'function') {
+        let eid = ''; try { eid = new URL(link).pathname.split('/').filter(Boolean).pop() || ''; } catch (e) { }
+        embeds.push({ name: server.serverName || server.name || 'Server', link, eid });
+      });
+      BZ.log('ReAnime embeds: ' + embeds.map(e => e.name + ' ' + e.link.replace(/^https?:\/\//, '').slice(0, 60)).join(' | '));
+      const gotFile = {};
+      await Promise.all(embeds.map(async em => {
+        if (!em.eid) { return; }
+        await Promise.all([0, 1].map(async v => {
           try {
-            const timeout = new Promise(resolve => setTimeout(() => resolve({ status: 0, body: '' }), 10000));
-            const r = await Promise.race([BZ.nat(link, { method: 'GET', headers: { referer: BASE + '/', origin }, ua: UA }), timeout]);
-            if (r && r.status >= 200 && r.status < 300) { media = directMedia(r.body || '', link); }
-          } catch (e) { BZ.log('ReAnime ' + name + ' phone request: ' + e.message); }
-        }
-        try {
-          if (!media.length) {
-            const r = await BZ.get(link, { referer: BASE + '/', origin, ua: UA });
-            media = directMedia(r.body || '', link);
-            if (!media.length && !this._pg) {
-              this._pg = 1; const b = undo(r.body);
-              BZ.log('ReAnime ' + name + ' page ' + b.length + ' bytes. scripts: ' + (b.match(/<script[^>]*src=["'][^"']+/gi) || []).map(x => x.replace(/^.*src=["']/i, '')).join(' , ').slice(0, 400));
-              BZ.log('ReAnime ' + name + ' api paths: ' + Array.from(new Set((b.match(/["'`](?:\/|https?:\/\/[^"'`\s]+\/)(?:api|embed|source|sources|stream|player|ajax|v\d)[^"'`\s]{0,90}/gi) || []))).slice(0, 12).join(' , '));
-              const ix = b.search(/m3u8|\.mp4|new Artplayer|Artplayer\(|["']url["']\s*:|sources?["']?\s*:|encrypted|__NEXT|window\.[a-zA-Z_]+\s*=\s*[\[{"']/i);
-              BZ.log('ReAnime ' + name + ' around first hint (' + ix + '): ' + JSON.stringify(b.slice(Math.max(0, ix - 120), ix + 700).replace(/\s+/g, ' ')));
-              BZ.log('ReAnime ' + name + ' body tail: ' + JSON.stringify(b.slice(-350).replace(/\s+/g, ' ')));
-            }
-          }
-        } catch (e) { BZ.log('ReAnime ' + name + ': ' + e.message); }
-        if (media.length) {
-          media.forEach((source, i) => out.push({
-            name: name + (media.length > 1 ? ' ' + (i + 1) : ''),
-            url: source.url,
-            type: source.type,
-            quality: 'Auto',
-            headers: { referer: origin + '/', origin, ua: UA }
-          }));
-          return;
-        }
-        let caught = [];
-        try { caught = this._sn ? [] : (this._sn = 1, await sniff(link, name)); } catch (e) { BZ.log('ReAnime ' + name + ' sniff: ' + e.message); }
-        if (caught.length) {
-          caught.forEach((c, i) => out.push({ name: name + (caught.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || origin) + '/', origin: c.origin || origin, ua: UA }, subs: c.subs }));
-          return;
-        }
-        out.push({ name: name + ' (web)', url: link, type: 'embed', quality: 'Auto' });
+            const f = await flixFile(em.eid, v);
+            if (gotFile[f.fileId]) { return; } gotFile[f.fileId] = 1;
+            BZ.log('ReAnime ' + em.name + ' variant ' + v + ': file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p');
+            out.push({ name: 'ReAnime ' + em.name + (v ? ' Hardsub' : ' Sub and Dub') + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
+          } catch (e) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': ' + e.message); }
+        }));
       }));
+      /* anything that gave no file stays as a web page */
+      embeds.forEach(em => { if (!out.length) { out.push({ name: em.name + ' (web)', url: em.link, type: 'embed', quality: 'Auto' }); } });
       if (!out.length) {
         throw new Error(serverError
           ? 'Could not load ReAnime servers for episode ' + ep + ': ' + serverError
