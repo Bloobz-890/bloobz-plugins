@@ -5,8 +5,10 @@
   const unesc = s => String(s || '').replace(/\\u0026/g, '&').replace(/\\u002F/g, '/').replace(/\\\//g, '/').replace(/&amp;/g, '&');
   const text = el => String((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
   const abs = u => { u = unesc(u).trim(); if (!u) { return ''; } return BZ.abs(u, BASE + '/'); };
+  /* some answers come back form-encoded (+ for spaces, %XX for symbols): undo that before looking for addresses */
+  const undo = b => { let t = String(b || ''); if (/<[a-z][a-z0-9]*\+[a-z-]+=/i.test(t) || /%3C|%3A%2F%2F|%2F%2F/i.test(t)) { t = t.replace(/\+/g, ' '); try { t = decodeURIComponent(t); } catch (e) { t = t.replace(/%([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))); } } return t; };
   const directMedia = (body, page) => {
-    const source = unesc(body).replace(/&amp;/g, '&');
+    const source = unesc(undo(body)).replace(/&amp;/g, '&');
     const re = /((?:https?:)?\/\/[^"'<>\\\s`]+?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s`]*)?|\/[^"'<>\\\s`]*?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s`]*)?)/gi;
     const out = [], seen = {};
     let m;
@@ -47,7 +49,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 6,
+    version: 7,
     base: BASE,
 
     async api(path, extra) {
@@ -300,11 +302,11 @@
             const r = await BZ.get(link, { referer: BASE + '/', origin, ua: UA });
             media = directMedia(r.body || '', link);
             if (!media.length && !this._pg) {
-              this._pg = 1; const b = String(r.body || '');
+              this._pg = 1; const b = undo(r.body);
               BZ.log('ReAnime ' + name + ' page ' + b.length + ' bytes. scripts: ' + (b.match(/<script[^>]*src=["'][^"']+/gi) || []).map(x => x.replace(/^.*src=["']/i, '')).join(' , ').slice(0, 400));
               BZ.log('ReAnime ' + name + ' api paths: ' + Array.from(new Set((b.match(/["'`](?:\/|https?:\/\/[^"'`\s]+\/)(?:api|embed|source|sources|stream|player|ajax|v\d)[^"'`\s]{0,90}/gi) || []))).slice(0, 12).join(' , '));
-              const ix = b.search(/sources?\b|["']file["']|playlist|hls|master|\.m3u8|encrypted|__NEXT|__NUXT|window\.[a-zA-Z_]+\s*=/i);
-              BZ.log('ReAnime ' + name + ' around first hint (' + ix + '): ' + JSON.stringify(b.slice(Math.max(0, ix - 60), ix + 380).replace(/\s+/g, ' ')));
+              const ix = b.search(/m3u8|\.mp4|new Artplayer|Artplayer\(|["']url["']\s*:|sources?["']?\s*:|encrypted|__NEXT|window\.[a-zA-Z_]+\s*=\s*[\[{"']/i);
+              BZ.log('ReAnime ' + name + ' around first hint (' + ix + '): ' + JSON.stringify(b.slice(Math.max(0, ix - 120), ix + 700).replace(/\s+/g, ' ')));
               BZ.log('ReAnime ' + name + ' body tail: ' + JSON.stringify(b.slice(-350).replace(/\s+/g, ' ')));
             }
           }
