@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 10,
+    version: 11,
     base: BASE,
 
     async api(path, extra) {
@@ -281,6 +281,12 @@
       }
 
       const out = [], seen = {};
+      /* the player pages may only start when they sit inside the real episode page: load that page itself once and catch the video from the frame it opens */
+      this._sn = 1;
+      try {
+        const ep0 = await sniff(BASE + url, 'ReAnime episode page');
+        ep0.forEach((c, i) => out.push({ name: 'Main' + (ep0.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || BASE) + '/', origin: c.origin || BASE, ua: UA } }));
+      } catch (e) { BZ.log('ReAnime episode page sniff: ' + e.message); }
       await Promise.all(servers.map(async server => {
         const link = unesc(server.dataLink || server.url || server.link || '');
         if (!link) { return; }

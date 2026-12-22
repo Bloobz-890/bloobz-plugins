@@ -25,7 +25,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | KissKH | v9 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
 | Animesalt | v7 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
 | AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
-| ReAnime | v10 | Moved here from the old plugin list; player pages now opened in the hidden browser to catch the real video. Anime with sub and dub servers |
+| ReAnime | v11 | Moved here from the old plugin list; player pages now opened in the hidden browser to catch the real video. Anime with sub and dub servers |
 
 ## Featured collections
 
