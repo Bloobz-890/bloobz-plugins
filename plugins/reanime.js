@@ -47,7 +47,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 5,
+    version: 6,
     base: BASE,
 
     async api(path, extra) {
@@ -233,6 +233,7 @@
       const slug = url.match(/\/watch\/([^/?#]+)/) ? url.match(/\/watch\/([^/?#]+)/)[1] : '';
       const ep = (url.match(/[?&]ep=(\d+(?:\.\d)?)/) || [])[1] || '1';
       if (!slug) { throw new Error('Invalid ReAnime episode id.'); }
+      this._pg = 0; this._sn = 0;
 
       let anilistId = '', tmdbId = '';
       try {
@@ -298,7 +299,14 @@
           if (!media.length) {
             const r = await BZ.get(link, { referer: BASE + '/', origin, ua: UA });
             media = directMedia(r.body || '', link);
-            if (!media.length) { BZ.log('ReAnime ' + name + ' page (' + r.status + ', ' + String(r.body || '').length + ' bytes) starts: ' + JSON.stringify(String(r.body || '').replace(/\s+/g, ' ').slice(0, 500))); }
+            if (!media.length && !this._pg) {
+              this._pg = 1; const b = String(r.body || '');
+              BZ.log('ReAnime ' + name + ' page ' + b.length + ' bytes. scripts: ' + (b.match(/<script[^>]*src=["'][^"']+/gi) || []).map(x => x.replace(/^.*src=["']/i, '')).join(' , ').slice(0, 400));
+              BZ.log('ReAnime ' + name + ' api paths: ' + Array.from(new Set((b.match(/["'`](?:\/|https?:\/\/[^"'`\s]+\/)(?:api|embed|source|sources|stream|player|ajax|v\d)[^"'`\s]{0,90}/gi) || []))).slice(0, 12).join(' , '));
+              const ix = b.search(/sources?\b|["']file["']|playlist|hls|master|\.m3u8|encrypted|__NEXT|__NUXT|window\.[a-zA-Z_]+\s*=/i);
+              BZ.log('ReAnime ' + name + ' around first hint (' + ix + '): ' + JSON.stringify(b.slice(Math.max(0, ix - 60), ix + 380).replace(/\s+/g, ' ')));
+              BZ.log('ReAnime ' + name + ' body tail: ' + JSON.stringify(b.slice(-350).replace(/\s+/g, ' ')));
+            }
           }
         } catch (e) { BZ.log('ReAnime ' + name + ': ' + e.message); }
         if (media.length) {
@@ -312,7 +320,7 @@
           return;
         }
         let caught = [];
-        try { caught = await sniff(link, name); } catch (e) { BZ.log('ReAnime ' + name + ' sniff: ' + e.message); }
+        try { caught = this._sn ? [] : (this._sn = 1, await sniff(link, name)); } catch (e) { BZ.log('ReAnime ' + name + ' sniff: ' + e.message); }
         if (caught.length) {
           caught.forEach((c, i) => out.push({ name: name + (caught.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || origin) + '/', origin: c.origin || origin, ua: UA }, subs: c.subs }));
           return;
