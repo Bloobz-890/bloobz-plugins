@@ -23,6 +23,8 @@ Plugins are added to the table only after a phone test log with every step OK.
 | Anichi | v1 | First version, built from the address list of the CloudStream Anichi plugin (AllAnime). Not yet tested on a phone; episode links may need more work |
 | MovieBox | v24 | Moved here from the old plugin list, unchanged. Movies and series with Hindi and English dubs |
 | KissKH | v8 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
+| Animesalt | v7 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
+| AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
 
 ## Featured collections
 

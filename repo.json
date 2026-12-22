@@ -124,6 +124,30 @@
     "Asian",
     "SUB"
    ]
+  },
+  {
+   "id": "animesalt",
+   "name": "Animesalt",
+   "description": "Hindi-dubbed anime and cartoons (animesalt.cx)",
+   "lang": "hi",
+   "version": 7,
+   "status": "beta",
+   "url": "plugins/animesalt.js",
+   "category": [
+    "anime"
+   ]
+  },
+  {
+   "id": "anizone",
+   "name": "AniZone",
+   "description": "Anime with English subtitles (anizone.to)",
+   "lang": "en",
+   "version": 4,
+   "status": "beta",
+   "url": "plugins/anizone.js",
+   "category": [
+    "anime"
+   ]
   }
  ]
 }
