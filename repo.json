@@ -112,7 +112,7 @@
    "name": "KissKH",
    "description": "K-drama, C-drama, Asian movies, SUB",
    "lang": "en",
-   "version": 8,
+   "version": 9,
    "status": "beta",
    "url": "plugins/kisskh.js",
    "category": [

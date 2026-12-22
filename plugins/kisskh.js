@@ -111,7 +111,7 @@ const HLSQ = (() => {
 BZ.register({
   id: 'kisskh',
   name: 'KissKH',
-  version: 8,
+  version: 9,
   base: 'https://kisskh.is',
   test: 'love',
   VIDEO_GUID: '62f176f3bb1b5b8e70e39932ad34a0c7',
@@ -143,10 +143,10 @@ BZ.register({
     const order = this.BASES.indexOf(fixed) >= 0 ? [fixed] : [this.base].concat(this.BASES.filter(b => b !== this.base));
     for (let i = 0; i < order.length; i++) {
       const b = order[i], t0 = Date.now();
-      const to = new Promise(res => setTimeout(() => res({ status: 0, body: '', timeout: 1 }), 20000));
+      const to = new Promise(res => setTimeout(() => res({ status: 0, body: '', timeout: 1 }), o.wait || 20000));
       let r;
-      try { r = await Promise.race([BZ.get(b + path, Object.assign({ referer: b + '/' }, o)), to]); } catch (e) { r = { status: 0, body: String(e && e.message || e) }; }
-      BZ.log('GET ' + b.replace('https://', '') + path.split('?')[0].slice(0, 40) + ' -> ' + r.status + (r.timeout ? ' (no answer in 20s)' : '') + ' [' + (Date.now() - t0) + 'ms]');
+      try { const oo = Object.assign({ referer: b + '/' }, o); delete oo.wait; r = await Promise.race([BZ.get(b + path, oo), to]); } catch (e) { r = { status: 0, body: String(e && e.message || e) }; }
+      BZ.log('GET ' + b.replace('https://', '') + path.split('?')[0].slice(0, 40) + ' -> ' + r.status + (r.timeout ? ' (no answer in ' + ((o.wait || 20000) / 1000) + 's)' : '') + ' [' + (Date.now() - t0) + 'ms]');
       if (r.status >= 200 && r.status < 300) {
         try { const j = JSON.parse(r.body); this.base = b; return j; } catch (e) { last = 'unreadable answer from ' + b; BZ.log('  body starts: ' + JSON.stringify(String(r.body).slice(0, 80))); continue; }
       }
@@ -199,18 +199,24 @@ BZ.register({
     return CRY.hex(CRY.aesCbcEnc(bytes, this.KEY, this.IV)).toUpperCase();
   },
 
+  HELPERS: ['https://script.google.com/macros/s/AKfycbyq6hTj0ZhlinYC6xbggtgo166tp6XaDKBCGtnYk8uOfYBUFwwxBui0sGXiu_zIFmA/exec?id=', 'https://script.google.com/macros/s/AKfycbzn8B31PuDxzaMa9_CQ0VGEDasFqfzI5bXvjaIZH4DM8DNq9q6xj1ALvZNz_JT3jF0suA/exec?id='],
+  /* the site stalls a request that carries a wrong key, so ask with our own key and with the site-script keys at the same time and take the first good answer */
+  async firstGood(path, own, referer, ok) {
+    const tries = [() => this.j(path + own, { referer, wait: 9000 })];
+    this.HELPERS.forEach(u => tries.push(async () => {
+      const r = await Promise.race([BZ.get(u + path.match(/\/(?:Episode|Sub)\/(\d+)/)[1] + '&version=2.8.10', {}), new Promise(res => setTimeout(() => res({ body: '{}' }), 8000))]);
+      const k = JSON.parse(r.body).key; if (!k) { throw new Error('no helper key'); }
+      return this.j(path + k, { referer, wait: 9000 });
+    }));
+    return new Promise(resolve => {
+      let left = tries.length, done = false;
+      tries.forEach((t, i) => t().then(v => { if (!done && ok(v)) { done = true; BZ.log('KissKH key ' + (i ? 'from helper ' + i : 'own') + ' worked'); resolve(v); } else if (--left <= 0 && !done) { resolve(null); } }, e => { BZ.log('KissKH key ' + (i ? 'helper ' + i : 'own') + ': ' + (e && e.message)); if (--left <= 0 && !done) { resolve(null); } }));
+    });
+  },
+
   async fetchSources(epId, referer) {
     const url = '/api/DramaList/Episode/' + epId + '.png?err=false&ts=&time=&kkey=';
-    try { const j = await this.j(url + this.kkey(epId, this.VIDEO_GUID), { referer }); if (j && (j.Video || j.ThirdParty)) { return j; } } catch (e) { BZ.log('KissKH source: ' + e.message); }
-    /* the site sometimes wants a key made by its own script: ask the helper pages */
-    for (const u of ['https://script.google.com/macros/s/AKfycbyq6hTj0ZhlinYC6xbggtgo166tp6XaDKBCGtnYk8uOfYBUFwwxBui0sGXiu_zIFmA/exec?id=', 'https://script.google.com/macros/s/AKfycbzn8B31PuDxzaMa9_CQ0VGEDasFqfzI5bXvjaIZH4DM8DNq9q6xj1ALvZNz_JT3jF0suA/exec?id=']) {
-      try {
-        const r = await BZ.get(u + epId + '&version=2.8.10', {});
-        const k = JSON.parse(r.body).key; if (!k) { continue; }
-        const j = await this.j(url + k, { referer }); if (j && (j.Video || j.ThirdParty)) { return j; }
-      } catch (e) {}
-    }
-    return null;
+    return this.firstGood(url, this.kkey(epId, this.VIDEO_GUID), referer, j => j && (j.Video || j.ThirdParty));
   },
 
   /* subtitle files that end in .txt are encrypted line by line; turn them into WebVTT text */
@@ -244,18 +250,7 @@ BZ.register({
   async subs(epId) {
     const res = [];
     try {
-      let list = null;
-      try { list = await this.j('/api/Sub/' + epId + '?kkey=' + this.kkey(epId, this.SUB_GUID)); } catch (e) { BZ.log('KissKH subs own key refused: ' + e.message); }
-      /* the site changes its key rules: ask the helper pages for a key made by the site's own script, like the CloudStream plugin does */
-      if (!Array.isArray(list)) {
-        for (const u of ['https://script.google.com/macros/s/AKfycbyq6hTj0ZhlinYC6xbggtgo166tp6XaDKBCGtnYk8uOfYBUFwwxBui0sGXiu_zIFmA/exec?id=', 'https://script.google.com/macros/s/AKfycbzn8B31PuDxzaMa9_CQ0VGEDasFqfzI5bXvjaIZH4DM8DNq9q6xj1ALvZNz_JT3jF0suA/exec?id=']) {
-          try {
-            const r = await BZ.get(u + epId + '&version=2.8.10', {});
-            const k = JSON.parse(r.body).key; if (!k) { continue; }
-            const l = await this.j('/api/Sub/' + epId + '?kkey=' + k); if (Array.isArray(l)) { list = l; BZ.log('KissKH subs: helper key worked'); break; }
-          } catch (e) { BZ.log('KissKH subs helper: ' + e.message); }
-        }
-      }
+      const list = await this.firstGood('/api/Sub/' + epId + '?kkey=', this.kkey(epId, this.SUB_GUID), this.base + '/', Array.isArray);
       const arr = Array.isArray(list) ? list : [];
       BZ.log('KissKH subtitles offered: ' + (arr.length ? arr.map(x => (x.label || '?') + ' ' + String(x.src || '').slice(-24)).join(' | ') : 'none'));
       arr.sort((a, b) => (/english/i.test(b.label || '') ? 1 : 0) - (/english/i.test(a.label || '') ? 1 : 0));
