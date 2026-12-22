@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 15,
+    version: 16,
     base: BASE,
 
     async api(path, extra) {
@@ -297,23 +297,12 @@
         let base = slot(data, dl, 'base'); if (!(typeof base === 'string' && base.indexOf('https://') === 0)) { base = FLIX; }
         const res = String(slot(data, video, 'resolution') || ''), size = String(slot(data, video, 'sizeHuman') || '');
         /* asking for progress also starts the build on their side */
-        const url = base + '/download/' + fileId + '?token=' + token;
-        let status = '';
-        try {
-          const pr = await Promise.race([BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead), new Promise(res => setTimeout(() => res({ status: 0, body: '' }), 6000))]);
-          const all = String(pr.body || '').match(/"status":"(\w+)"/g) || []; status = all.length ? all[all.length - 1].replace(/"status":"|"/g, '') : String(pr.status || 'no answer');
-        } catch (e) { status = 'error'; }
-        /* the file is built on their side: wait until a small range request is answered, so the player does not meet a 404 */
-        let ready = false, code = 0;
-        for (let t = 0; t < 6 && !ready; t++) {
-          try {
-            const rr = await Promise.race([BZ.nat(url, { method: 'GET', headers: { range: 'bytes=0-1', referer: FLIX + '/' }, ua: FUA }), new Promise(res => setTimeout(() => res({ status: 0 }), 4000))]);
-            code = rr.status; ready = code === 200 || code === 206;
-          } catch (e) { code = -1; }
-          if (!ready) { await new Promise(res => setTimeout(res, 2500)); }
-        }
-        BZ.log('ReAnime file ' + fileId + ' build ' + status + ', first bytes answer ' + code + (ready ? ' (ready)' : ' (not ready yet)'));
-        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url, ready };
+        BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead).catch(() => {});
+        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url: base + '/download/' + fileId + '?token=' + token };
+      };
+      /* is the built file there yet? (a 2-byte range request) */
+      const isReady = async url => {
+        try { const rr = await Promise.race([BZ.nat(url, { method: 'GET', headers: { range: 'bytes=0-1', referer: FLIX + '/' }, ua: FUA }), new Promise(res => setTimeout(() => res({ status: 0 }), 4000))]); return rr.status === 200 || rr.status === 206; } catch (e) { return false; }
       };
       const embeds = [];
       servers.forEach(server => {
@@ -324,20 +313,46 @@
         embeds.push({ name: server.serverName || server.name || 'Server', link, eid, vv });
       });
       BZ.log('ReAnime embeds: ' + embeds.map(e => e.name + ' ' + e.link.replace(/^https?:\/\//, '').slice(0, 60)).join(' | '));
-      const gotFile = {};
-      await Promise.all(embeds.map(async em => {
-        if (!em.eid) { return; }
-        await Promise.all([em.vv].map(async v => {
-          try {
-            const f = await flixFile(em.eid, v);
-            if (gotFile[f.fileId]) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': same file as another server, skipped'); return; } gotFile[f.fileId] = 1;
-            BZ.log('ReAnime ' + em.name + ' variant ' + v + ': file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p');
-            out.push({ name: em.name + (f.size ? ' ' + f.size : '') + (f.ready ? '' : ' (preparing)'), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
-          } catch (e) { BZ.log('ReAnime ' + em.name + ' variant ' + v + ': ' + e.message); }
-        }));
+      /* like the CloudStream plugin: the lowest non-hardsub version is "Sub and Dub", version 3 is "Hardsub" */
+      const soft = embeds.filter(e => e.eid && e.vv !== 3).sort((x, y) => x.vv - y.vv)[0], hard = embeds.filter(e => e.eid && e.vv === 3)[0];
+      const wanted = [soft && { em: soft, label: 'Sub and Dub' }, hard && { em: hard, label: 'Hardsub' }].filter(Boolean);
+      const files = [];
+      await Promise.all(wanted.map(async w => {
+        try { const f = await flixFile(w.em.eid, w.em.vv); f.label = w.label; files.push(f); BZ.log('ReAnime ' + w.label + ' (' + w.em.name + ' v' + w.em.vv + '): file ' + f.fileId + ' ' + f.size + ' ' + f.quality + 'p'); }
+        catch (e) { BZ.log('ReAnime ' + w.label + ': ' + e.message); }
       }));
+      /* one file may be listed twice (same file id): keep the first */
+      const uniq = files.filter((f, i) => files.findIndex(g => g.fileId === f.fileId) === i).sort((x, y) => (x.label === 'Hardsub') - (y.label === 'Hardsub'));
+      const srcOf = f => ({ name: f.label + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
+      const waiting = [];
+      await Promise.all(uniq.map(async f => { if (await isReady(f.url)) { out.push(srcOf(f)); } else { waiting.push(f); } }));
+      out.sort((x, y) => /Hardsub/.test(x.name) - /Hardsub/.test(y.name));
+      BZ.log('ReAnime ready now: ' + out.length + ', still building: ' + waiting.length);
+      /* a file that is still being built is added to the list while you watch, as soon as it is ready (up to 3 minutes) */
+      if (waiting.length) {
+        if (!out.length) {
+          for (let t = 0; t < 4 && !out.length; t++) {
+            await new Promise(res => setTimeout(res, 2500));
+            for (const f of waiting.slice()) { if (await isReady(f.url)) { out.push(srcOf(f)); waiting.splice(waiting.indexOf(f), 1); } }
+          }
+        }
+        if (waiting.length) {
+          (async () => {
+            for (let t = 0; t < 60 && waiting.length; t++) {
+              await new Promise(res => setTimeout(res, 3000));
+              for (const f of waiting.slice()) {
+                if (await isReady(f.url)) {
+                  waiting.splice(waiting.indexOf(f), 1); out.push(srcOf(f)); out.sort((x, y) => /Hardsub/.test(x.name) - /Hardsub/.test(y.name));
+                  BZ.log('ReAnime ' + f.label + ' is ready now');
+                  try { BZ.part && BZ.part(id, out.slice()); } catch (e) { }
+                }
+              }
+            }
+          })();
+        }
+      }
       /* anything that gave no file stays as a web page */
-      embeds.forEach(em => { if (!out.length) { out.push({ name: em.name + ' (web)', url: em.link, type: 'embed', quality: 'Auto' }); } });
+      if (!out.length) { embeds.forEach(em => out.push({ name: em.name + ' (web)', url: em.link, type: 'embed', quality: 'Auto' })); }
       if (!out.length) {
         throw new Error(serverError
           ? 'Could not load ReAnime servers for episode ' + ep + ': ' + serverError
