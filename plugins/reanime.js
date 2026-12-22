@@ -24,7 +24,7 @@
     if (!(BZ.browse && nat)) { BZ.log('ReAnime sniff: this phone build has no hidden browser'); return []; }
     const tap = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.vjs-big-play-button','.play-button','#player','video','.btn-play','[aria-label=Play]','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<8)setTimeout(go,1500)}go()})()";
     let r;
-    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4', 'vtt', 'srt'], timeout: 25000, referer: BASE + '/', js: tap }); }
+    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4', 'vtt', 'srt'], timeout: 14000, referer: BASE + '/', js: tap }); }
     catch (e) { BZ.log('ReAnime sniff ' + name + ': ' + e.message); return []; }
     const host = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
     const subs = (r.media || []).filter(x => /^(vtt|srt)$/.test(x.type)).filter((x, i, l) => l.findIndex(y => y.url === x.url) === i).map(x => { const f = decodeURIComponent((x.url.split('?')[0].split('/').pop() || '').replace(/\.(vtt|srt)$/i, '')).replace(/[_-]+/g, ' ').trim(); return { lang: (f && !/^\d+$/.test(f) && f.length < 24) ? f.charAt(0).toUpperCase() + f.slice(1) : 'Subtitle', url: x.url }; });
@@ -47,7 +47,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 4,
+    version: 5,
     base: BASE,
 
     async api(path, extra) {
@@ -274,10 +274,10 @@
       }
 
       const out = [], seen = {};
-      for (const server of servers) {
+      await Promise.all(servers.map(async server => {
         const link = unesc(server.dataLink || server.url || server.link || '');
-        if (!link) { continue; }
-        if (seen[link]) { continue; }
+        if (!link) { return; }
+        if (seen[link]) { return; }
         seen[link] = 1;
         const name = server.serverName || server.name || 'Server';
 
@@ -298,6 +298,7 @@
           if (!media.length) {
             const r = await BZ.get(link, { referer: BASE + '/', origin, ua: UA });
             media = directMedia(r.body || '', link);
+            if (!media.length) { BZ.log('ReAnime ' + name + ' page (' + r.status + ', ' + String(r.body || '').length + ' bytes) starts: ' + JSON.stringify(String(r.body || '').replace(/\s+/g, ' ').slice(0, 500))); }
           }
         } catch (e) { BZ.log('ReAnime ' + name + ': ' + e.message); }
         if (media.length) {
@@ -308,16 +309,16 @@
             quality: 'Auto',
             headers: { referer: origin + '/', origin, ua: UA }
           }));
-          continue;
+          return;
         }
         let caught = [];
         try { caught = await sniff(link, name); } catch (e) { BZ.log('ReAnime ' + name + ' sniff: ' + e.message); }
         if (caught.length) {
           caught.forEach((c, i) => out.push({ name: name + (caught.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || origin) + '/', origin: c.origin || origin, ua: UA }, subs: c.subs }));
-          continue;
+          return;
         }
         out.push({ name: name + ' (web)', url: link, type: 'embed', quality: 'Auto' });
-      }
+      }));
       if (!out.length) {
         throw new Error(serverError
           ? 'Could not load ReAnime servers for episode ' + ep + ': ' + serverError
