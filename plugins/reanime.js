@@ -35,7 +35,7 @@
     const seen = (w && w.urls) || [];
     const all = seen.concat(m ? m[1].replace(/&amp;/g, '&').split('\n') : []).filter(Boolean);
     const out = all.filter((u, i, l) => /\.(m3u8|mp4)(\?|#|$)/i.test(u) && !/(preview|thumb|sprite|ad[s_-])/i.test(u) && l.indexOf(u) === i).slice(0, 2).map(u => ({ url: u, type: /\.m3u8/i.test(u) ? 'hls' : 'mp4', origin: host((w && w.url) || src), subs: [] }));
-    if (!out.length) { BZ.log('ReAnime ' + name + ' no video seen. requests: ' + (m ? m[1].replace(/&amp;/g, '&').split('\n').map(x => x.slice(0, 140)).join(' | ').slice(0, 1800) : 'none listed (html ' + html.length + ' bytes)')); }
+    if (!out.length) { BZ.log('ReAnime ' + name + ' no video seen. requests: ' + (m ? m[1].replace(/&amp;/g, '&').split('\n').filter(x => !/\/res\/immutable\/|\.js(\?|$)|swetrix|cloudflareinsights/i.test(x)).map(x => x.slice(0, 160)).join(' | ').slice(0, 1800) || 'only page scripts (' + m[1].split('\n').length + ' requests)' : 'none listed (html ' + html.length + ' bytes)')); }
     return out;
   };
   const mediaIds = body => {
@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 9,
+    version: 10,
     base: BASE,
 
     async api(path, extra) {
