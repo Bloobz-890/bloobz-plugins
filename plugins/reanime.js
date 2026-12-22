@@ -18,6 +18,20 @@
     }
     return out;
   };
+  /* open the player page in a hidden browser and catch the video request it makes (same idea as the shared sniffer) */
+  const sniff = async (src, name) => {
+    let nat = false; try { nat = !!(window.BZNet && String(window.BZNet.caps()).indexOf('webx') >= 0); } catch (e) { }
+    if (!(BZ.browse && nat)) { BZ.log('ReAnime sniff: this phone build has no hidden browser'); return []; }
+    const tap = "(function(){var t=0;function go(){try{var s=['.jw-icon-display','.vjs-big-play-button','.play-button','#player','video','.btn-play','[aria-label=Play]','button'];for(var i=0;i<s.length;i++){var e=document.querySelector(s[i]);if(e){e.click();break}}var v=document.querySelector('video');if(v){v.muted=true;v.play&&v.play()}}catch(x){}if(++t<8)setTimeout(go,1500)}go()})()";
+    let r;
+    try { r = await BZ.browse(src, { until: 'media', sniff: ['m3u8', 'mp4', 'vtt', 'srt'], timeout: 25000, referer: BASE + '/', js: tap }); }
+    catch (e) { BZ.log('ReAnime sniff ' + name + ': ' + e.message); return []; }
+    const host = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
+    const subs = (r.media || []).filter(x => /^(vtt|srt)$/.test(x.type)).filter((x, i, l) => l.findIndex(y => y.url === x.url) === i).map(x => { const f = decodeURIComponent((x.url.split('?')[0].split('/').pop() || '').replace(/\.(vtt|srt)$/i, '')).replace(/[_-]+/g, ' ').trim(); return { lang: (f && !/^\d+$/.test(f) && f.length < 24) ? f.charAt(0).toUpperCase() + f.slice(1) : 'Subtitle', url: x.url }; });
+    const out = (r.media || []).filter(x => /^(m3u8|mp4)$/.test(x.type) && !/(preview|thumb|sprite|ad[s_-])/i.test(x.url)).slice(0, 2).map(x => ({ url: x.url, type: x.type === 'm3u8' ? 'hls' : 'mp4', origin: host(r.url || src), subs }));
+    if (!out.length) { BZ.log('ReAnime sniff ' + name + ': no video request seen'); }
+    return out;
+  };
   const mediaIds = body => {
     const source = unesc(String(body || '')).replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
     const anilist = source.match(/\/bx(\d+)-/) || source.match(/["']?anilist(?:_id|Id)["']?\s*[:=]\s*["']?(\d+)/i);
@@ -33,7 +47,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 3,
+    version: 4,
     base: BASE,
 
     async api(path, extra) {
@@ -294,6 +308,12 @@
             quality: 'Auto',
             headers: { referer: origin + '/', origin, ua: UA }
           }));
+          continue;
+        }
+        let caught = [];
+        try { caught = await sniff(link, name); } catch (e) { BZ.log('ReAnime ' + name + ' sniff: ' + e.message); }
+        if (caught.length) {
+          caught.forEach((c, i) => out.push({ name: name + (caught.length > 1 ? ' ' + (i + 1) : ''), url: c.url, type: c.type, quality: 'Auto', headers: { referer: (c.origin || origin) + '/', origin: c.origin || origin, ua: UA }, subs: c.subs }));
           continue;
         }
         out.push({ name: name + ' (web)', url: link, type: 'embed', quality: 'Auto' });
