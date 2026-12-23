@@ -199,6 +199,18 @@
     "movies",
     "series"
    ]
+  },
+  {
+   "id": "animeworldindia",
+   "name": "Anime World India",
+   "description": "Hindi, Tamil and Telugu anime and cartoons with many audio tracks",
+   "lang": "hi",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/animeworldindia.js",
+   "category": [
+    "anime"
+   ]
   }
  ]
 }

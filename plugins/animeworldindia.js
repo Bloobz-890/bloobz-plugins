@@ -1,0 +1,166 @@
+/* Anime World India plugin for BlooBZ (Hindi, Tamil, Telugu anime and cartoons, many audio tracks in one stream).
+   BlooBZ (GPL-3.0).
+   Not tested against the live site yet: the test log shows every step, send it back if something fails. */
+(() => {
+  const DEF = 'https://watchanimeworld.top';
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
+  const UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+  const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
+  const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
+  const qa = (d, s) => { try { return [].slice.call(d.querySelectorAll(s)); } catch (e) { return []; } };
+  const log = m => { try { BZ.log(String(m)); } catch (e) { /* ignore */ } };
+  const wait = (p, ms, d) => Promise.race([p, new Promise(res => setTimeout(() => res(d), ms))]);
+  const path = u => String(u || '').replace(/^https?:\/\/[^/]+/, '');
+  let BASE = DEF, baseAt = 0, CFCOOKIE = '';
+  const absU = u => { u = String(u || '').trim(); if (!u) { return ''; } if (u.indexOf('//') === 0) { return 'https:' + u; } return /^https?:/.test(u) ? u : (u.charAt(0) === '/' ? BASE + u : ''); };
+  const img = e => { const s = e && (e.getAttribute('data-src') || e.getAttribute('src')) || ''; return s.indexOf('//') === 0 ? 'https:' + s : s; };
+  const blocked = (st, body) => st === 503 || (st === 403 && /just a moment|challenge-platform|checking your browser/i.test(body)) || /just a moment|challenge-platform|cf-browser-verification/i.test(String(body).slice(0, 4000));
+
+  const refreshBase = async () => {
+    if (Date.now() - baseAt < 600000) { return; } baseAt = Date.now();
+    try {
+      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const v = JSON.parse(String(r.body || '{}')).animeworldindia;
+      if (v && /^https?:/.test(v) && v.indexOf('animeworld') >= 0) { BASE = String(v).replace(/\/+$/, ''); }
+    } catch (e) { /* keep the default */ }
+  };
+  /* one page: phone first, then the BlooBZ server, then the hidden browser (it can pass the protection page) */
+  const get = async (url, extra) => {
+    await refreshBase();
+    url = /^https?:/.test(url) ? url : BASE + url;
+    const hd = Object.assign({ 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' }, CFCOOKIE ? { 'Cookie': CFCOOKIE } : {}, (extra && extra.headers) || {});
+    let r = null;
+    if (typeof BZ.nat === 'function') {
+      try { const x = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: BASE + '/' }, hd), ua: UA }), 20000, null); if (x && x.status) { r = { status: x.status, body: String(x.body || ''), via: 'phone' }; } } catch (e) { /* next */ }
+    }
+    if (!r || blocked(r.status, r.body)) {
+      const s = await wait(BZ.get(url, { referer: BASE + '/', ua: UA, headers: hd }), 25000, { status: 0, body: '' });
+      if (s.status) { r = { status: s.status, body: String(s.body || ''), via: 'server' }; }
+    }
+    if ((!r || blocked(r.status, r.body)) && typeof BZ.browse === 'function' && !(extra && extra.noBrowse)) {
+      try {
+        const b = await BZ.browse(url, { until: 'load', timeout: 40000, ua: UA });
+        const html = String((b && b.html) || '');
+        if (html && !blocked(200, html)) {
+          const ck = (b.cookies || []).map(c => c.name + '=' + c.value).join('; '); if (ck) { CFCOOKIE = ck; }
+          r = { status: 200, body: html, via: 'browser' };
+        }
+      } catch (e) { log('browser: ' + e.message); }
+    }
+    r = r || { status: 0, body: '' };
+    log('GET ' + path(url).slice(0, 60) + ' -> ' + r.status + ', ' + r.body.length + ' chars (' + (r.via || 'none') + ')');
+    if (r.status < 200 || r.status >= 300 || blocked(r.status, r.body)) { throw new Error('Site answered ' + r.status + ' (protection page)'); }
+    return r.body;
+  };
+
+  const cards = html => {
+    const d = BZ.html(html), out = [], seen = {};
+    qa(d, 'li.post, article.post').forEach(el => {
+      const a = q1(el, 'a[href*="/series/"]') || q1(el, 'a[href*="/movies/"]'); const href = a && a.getAttribute('href');
+      if (!href || /\/(series|movies)\/$/.test(href)) { return; }
+      const title = tx(q1(el, 'h2')) || tx(q1(el, 'h3')); if (!title) { return; }
+      const id = path(href); if (seen[id]) { return; } seen[id] = 1;
+      out.push({ id, title, poster: img(q1(el, 'img')), badge: href.indexOf('/movies/') >= 0 ? 'Movie' : '' });
+    });
+    return out;
+  };
+
+  const epName = u => {
+    const raw = path(u).replace(/^.*\/episode\//, '').replace(/\/+$/, '');
+    const n = raw.replace(/\d+x\d+/, '').replace(/^-|-$/g, '').split('-').filter(x => x && x !== 'ep' && x !== 'episode').join(' ').replace(/\s+/g, ' ').trim();
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+  };
+
+  BZ.register({
+    id: 'animeworldindia',
+    name: 'Anime World India',
+    version: 1,
+    base: DEF,
+    test: 'naruto',
+
+    async home() {
+      const html = await get('/');
+      const rows = [];
+      const latest = cards(html); if (latest.length) { rows.push({ title: 'Latest Series', items: latest }); }
+      const d = BZ.html(html), fr = [], seen = {};
+      qa(d, 'a[href*="/category/franchise/"]').forEach(a => {
+        const title = tx(a), href = a.getAttribute('href'); if (!title || !href || seen[href]) { return; } seen[href] = 1;
+        fr.push({ id: path(href), title, poster: img(q1(a, 'img')), badge: '' });
+      });
+      if (fr.length) { rows.push({ title: 'Franchises', items: fr }); }
+      log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
+      if (!rows.length) { throw new Error('Nothing found on the home page.'); }
+      return { rows };
+    },
+
+    async search(qy, pg) {
+      const list = cards(await get('/page/' + (Number(pg) || 1) + '/?s=' + encodeURIComponent(qy)));
+      log('search "' + qy + '": ' + list.length + ' results');
+      return list;
+    },
+
+    async details(id) {
+      const html = await get(id), d = BZ.html(html);
+      const title = tx(q1(d, 'h1')); if (!title) { throw new Error('This page has no title.'); }
+      const og = q1(d, 'meta[property="og:image"]');
+      const poster = img(q1(d, '.poster img, .post-thumbnail img')) || (og && og.getAttribute('content')) || '';
+      const description = tx(q1(d, '.description, .synopsis, .plot')) || tx(q1(d, '#overview-text p')) || '';
+      const genres = []; qa(d, 'a[href*="genre"]').forEach(a => { const g = tx(a); if (g && genres.indexOf(g) < 0) { genres.push(g); } });
+      const base = { title, poster, description, genres };
+      if (id.indexOf('/movies/') >= 0) { return Object.assign(base, { episodes: [{ id, number: '1', title }] }); }
+      const dp = q1(d, '[data-post]'), postId = (dp && dp.getAttribute('data-post')) || '';
+      const tabs = qa(d, '[data-season]').map(e => Number(e.getAttribute('data-season'))).filter(n => n > 0);
+      const first = qa(d, 'a[href*="/episode/"]').map(a => a.getAttribute('href')).filter((x, i, l) => l.indexOf(x) === i);
+      const m0 = first[0] && first[0].match(/(\d+)x(\d+)/);
+      const initial = m0 ? Number(m0[1]) : (tabs.length ? Math.min.apply(null, tabs) : 1);
+      const maxS = Math.max.apply(null, tabs.concat([initial]));
+      const eps = [], have = {};
+      const take = (links, season, multi) => links.forEach((u, i) => {
+        const eid = path(u); if (have[eid]) { return; } have[eid] = 1;
+        const m = u.match(/(\d+)x(\d+)/), sn = m ? Number(m[1]) : season, n = m ? Number(m[2]) : i + 1;
+        eps.push({ id: eid, number: multi ? 'S' + sn + 'E' + n : String(n), title: epName(u) || 'Episode ' + n });
+      });
+      const multi = maxS > 1;
+      for (let s = 1; s <= maxS; s++) {
+        let links = [];
+        if (s === initial && first.length) { links = first; }
+        else if (postId) {
+          try {
+            const h = await get('/wp-admin/admin-ajax.php?action=action_select_season&season=' + s + '&post=' + postId, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, noBrowse: true });
+            links = qa(BZ.html(h), 'a[href*="/episode/"]').map(a => a.getAttribute('href')).filter((x, i, l) => l.indexOf(x) === i);
+          } catch (e) { log('season ' + s + ': ' + e.message); }
+        }
+        take(links, s, multi);
+      }
+      if (!eps.length && first.length) { take(first, 1, false); }
+      log('details: ' + title + ', seasons ' + maxS + ', ' + eps.length + ' episodes');
+      if (!eps.length) { throw new Error('No episodes found.'); }
+      return Object.assign(base, { episodes: eps });
+    },
+
+    async streams(epId) {
+      const html = await get(epId), d = BZ.html(html);
+      const frames = qa(d, 'iframe').map(f => f.getAttribute('data-src') || f.getAttribute('src') || '').filter(Boolean).map(absU).filter((x, i, l) => x && l.indexOf(x) === i);
+      log('player frames: ' + frames.length);
+      const out = [];
+      for (const f of frames) {
+        if (!/zephyrix|zephyrflick/i.test(f)) { log('skipped frame ' + f.slice(0, 50)); continue; }
+        const vid = (f.match(/\/video\/([a-f0-9]+)/) || [])[1], pb = (f.match(/^(https?:\/\/[^/]+)/) || [])[1];
+        if (!vid || !pb) { continue; }
+        try {
+          const r = await wait(BZ.get(pb + '/player/index.php?data=' + vid + '&do=getVideo', { method: 'POST', body: 'hash=' + encodeURIComponent(vid) + '&r=' + encodeURIComponent(BASE + '/'), referer: pb + '/video/' + vid, ua: UA, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Origin': pb, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Accept': 'application/json, text/javascript, */*; q=0.01' } }), 30000, { status: 0, body: '' });
+          let j = {}; try { j = JSON.parse(String(r.body || '')); } catch (e) { /* not json */ }
+          const src = j.videoSource || j.securedLink || '';
+          log('getVideo ' + pb.replace(/^https?:\/\//, '') + ' -> ' + r.status + (src ? ', stream found' : ', no stream: ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')));
+          if (src) {
+            const url = /^https?:/.test(src) ? src : pb + src;
+            out.push({ name: 'Anime World India', url, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: { referer: pb + '/', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' } });
+          }
+        } catch (e) { log('getVideo: ' + e.message); }
+      }
+      log('streams ready: ' + out.length);
+      if (!out.length) { throw new Error('No player found for this episode.'); }
+      return out;
+    }
+  });
+})();
