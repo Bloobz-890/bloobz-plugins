@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 1,
+    version: 2,
     base: DEF,
     test: 'naruto',
 
@@ -121,17 +121,15 @@
         eps.push({ id: eid, number: multi ? 'S' + sn + 'E' + n : String(n), title: epName(u) || 'Episode ' + n });
       });
       const multi = maxS > 1;
-      for (let s = 1; s <= maxS; s++) {
-        let links = [];
-        if (s === initial && first.length) { links = first; }
-        else if (postId) {
-          try {
-            const h = await get('/wp-admin/admin-ajax.php?action=action_select_season&season=' + s + '&post=' + postId, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, noBrowse: true });
-            links = qa(BZ.html(h), 'a[href*="/episode/"]').map(a => a.getAttribute('href')).filter((x, i, l) => l.indexOf(x) === i);
-          } catch (e) { log('season ' + s + ': ' + e.message); }
-        }
-        take(links, s, multi);
-      }
+      const seasonLinks = await Promise.all(Array.from({ length: maxS }, (_, k) => k + 1).map(async s => {
+        if (s === initial && first.length) { return first; }
+        if (!postId) { return []; }
+        try {
+          const h = await get('/wp-admin/admin-ajax.php?action=action_select_season&season=' + s + '&post=' + postId, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, noBrowse: true });
+          return qa(BZ.html(h), 'a[href*="/episode/"]').map(a => a.getAttribute('href')).filter((x, i, l) => l.indexOf(x) === i);
+        } catch (e) { log('season ' + s + ': ' + e.message); return []; }
+      }));
+      seasonLinks.forEach((links, i) => take(links, i + 1, multi));
       if (!eps.length && first.length) { take(first, 1, false); }
       log('details: ' + title + ', seasons ' + maxS + ', ' + eps.length + ' episodes');
       if (!eps.length) { throw new Error('No episodes found.'); }
