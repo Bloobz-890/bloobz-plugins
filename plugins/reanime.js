@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 17,
+    version: 18,
     base: BASE,
 
     async api(path, extra) {
@@ -234,7 +234,16 @@
       return { title, poster, description: String(description).replace(/<[^>]+>/g, '').trim(), genres, episodes };
     },
 
-    async streams(id) {
+    /* the same episode asked twice within 3 minutes gets the same list (the links carry one-time tokens, a second run would make duplicates) */
+    streams(id) {
+      const c = this._sc || (this._sc = {}), e = c[id];
+      if (e && Date.now() - e.t < 180000) { return e.p.then(l => l.slice()); }
+      const p = this._streams(id); c[id] = { t: Date.now(), p };
+      p.catch(() => { if (c[id] && c[id].p === p) { delete c[id]; } });
+      return p.then(l => l.slice());
+    },
+
+    async _streams(id) {
       const url = String(id).replace(/^https?:\/\/[^/]+/, '');
       const slug = url.match(/\/watch\/([^/?#]+)/) ? url.match(/\/watch\/([^/?#]+)/)[1] : '';
       const ep = (url.match(/[?&]ep=(\d+(?:\.\d)?)/) || [])[1] || '1';
@@ -324,36 +333,32 @@
       /* one file may be listed twice (same file id): keep the first */
       const uniq = files.filter((f, i) => files.findIndex(g => g.url === f.url) === i).sort((x, y) => (x.label === 'Hardsub') - (y.label === 'Hardsub'));
       const srcOf = f => ({ name: f.label + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
-      const waiting = [];
-      await Promise.all(uniq.map(async f => { if (await isReady(f.url)) { out.push(srcOf(f)); } else { waiting.push(f); } }));
-      out.sort((x, y) => /Hardsub/.test(x.name) - /Hardsub/.test(y.name));
-      BZ.log('ReAnime ready now: ' + out.length + ', still building: ' + waiting.length);
-      /* a file that is still being built is added to the list while you watch, as soon as it is ready (up to 3 minutes) */
-      if (waiting.length) {
-        if (!out.length) {
-          for (let t = 0; t < 8 && !out.length; t++) {
-            await new Promise(res => setTimeout(res, 2500));
-            for (const f of waiting.slice()) { if (await isReady(f.url)) { out.push(srcOf(f)); waiting.splice(waiting.indexOf(f), 1); } }
-          }
-        }
-        if (waiting.length) {
-          (async () => {
-            for (let t = 0; t < 60 && waiting.length; t++) {
-              await new Promise(res => setTimeout(res, 3000));
-              for (const f of waiting.slice()) {
-                if (await isReady(f.url)) {
-                  waiting.splice(waiting.indexOf(f), 1); out.push(srcOf(f)); out.sort((x, y) => /Hardsub/.test(x.name) - /Hardsub/.test(y.name));
-                  BZ.log('ReAnime ' + f.label + ' is ready now');
-                  try { BZ.part && BZ.part(id, out.slice()); } catch (e) { }
-                }
-              }
-            }
-          })();
+      const isOk = {};
+      /* the list: finished files first, files still being built last and marked, so the menu never loses an entry */
+      const mk = () => uniq.slice().sort((x, y) => (!isOk[x.url] - !isOk[y.url]) || ((x.label === 'Hardsub') - (y.label === 'Hardsub'))).map(f => { const o = srcOf(f); if (!isOk[f.url]) { o.name += ' preparing'; } return o; });
+      await Promise.all(uniq.map(async f => { if (await isReady(f.url)) { isOk[f.url] = 1; } }));
+      if (!uniq.some(f => isOk[f.url]) && uniq.length) {
+        for (let t = 0; t < 7 && !uniq.some(f => isOk[f.url]); t++) {
+          await new Promise(res => setTimeout(res, 2500));
+          for (const f of uniq) { if (!isOk[f.url] && await isReady(f.url)) { isOk[f.url] = 1; } }
         }
       }
+      BZ.log('ReAnime ready now: ' + uniq.filter(f => isOk[f.url]).length + ', still building: ' + uniq.filter(f => !isOk[f.url]).length);
+      out.push.apply(out, mk());
+      if (uniq.some(f => !isOk[f.url])) {
+        (async () => {
+          for (let t = 0; t < 60 && uniq.some(f => !isOk[f.url]); t++) {
+            await new Promise(res => setTimeout(res, 3000));
+            for (const f of uniq) {
+              if (!isOk[f.url] && await isReady(f.url)) {
+                isOk[f.url] = 1; BZ.log('ReAnime ' + f.label + ' is ready now');
+                try { BZ.part && BZ.part(id, mk()); } catch (e) { }
+              }
+            }
+          }
+        })();
+      }
       /* anything that gave no file stays as a web page */
-      /* still building: hand the files over anyway (never the web page), they are checked again while you wait */
-      if (!out.length && waiting.length) { waiting.forEach(f => { const o = srcOf(f); o.name += ' preparing'; out.push(o); }); }
       if (!out.length) { embeds.forEach(em => out.push({ name: em.name + ' (web)', url: em.link, type: 'embed', quality: 'Auto' })); }
       if (!out.length) {
         throw new Error(serverError
