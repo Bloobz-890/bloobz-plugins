@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 20,
+    version: 21,
     base: BASE,
 
     async api(path, extra) {
@@ -321,6 +321,7 @@
         let eid = '', vv = 0; try { const u = new URL(link); eid = u.pathname.split('/').filter(Boolean).pop() || ''; vv = Number(u.searchParams.get('v')) || 0; } catch (e) { }
         embeds.push({ name: server.serverName || server.name || 'Server', link, eid, vv });
       });
+      try { servers.forEach((sv, i) => BZ.log('ReAnime entry ' + (i + 1) + ': ' + JSON.stringify(sv).slice(0, 300))); } catch (e) { }
       BZ.log('ReAnime embeds: ' + embeds.map(e => e.name + ' ' + e.link.replace(/^https?:\/\//, '').slice(0, 60)).join(' | '));
       /* like the CloudStream plugin: the lowest non-hardsub version is "Sub and Dub", version 3 is "Hardsub" */
       const soft = embeds.filter(e => e.eid && e.vv !== 3).sort((x, y) => x.vv - y.vv)[0], hard = embeds.filter(e => e.eid && e.vv === 3)[0];
