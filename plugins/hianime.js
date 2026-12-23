@@ -50,14 +50,14 @@ function bzXtra(d, base, idOf, picOf) {
   return o;
 }
 /*XTRA-END*/
-/* HiAnime plugin for BlooBZ (first version, written from the CloudStream HiAnime plugin's address list; not yet tested on a phone). Site uses the common AnimeStream WordPress theme. */
+/* HiAnime plugin for BlooBZ (first version, written from the HiAnime plugin's address list; not yet tested on a phone). Site uses the common AnimeStream WordPress theme. */
 /*HLS-START*/
 const HLSQ = (() => {
   const abs = (u, base) => { try { return new URL(u, base).href; } catch (e) { return u; } };
   const attrs = s => { const o = {}; const re = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g; let m; while ((m = re.exec(s))) { o[m[1]] = m[2].replace(/^"|"$/g, ''); } return o; };
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res({ status: 0, body: '' }), ms))]);
   /* A stream that points at an HLS master playlist hides its picture sizes. Read the playlist and give back one stream per size
-     (best first) plus an "Auto" one, the way CloudStream lists 1080p / 720p / 480p. If the sound is a separate file, or the playlist
+     (best first) plus an "Auto" one, the way streaming apps list 1080p / 720p / 480p. If the sound is a separate file, or the playlist
      cannot be read, the stream is kept whole and only labelled with its best size. */
   async function expand(st, opt) {
     opt = opt || {};
@@ -112,7 +112,7 @@ const HLSQ = (() => {
 /*HLS-END*/
 /*EXT-START*/
 /* BlooBZ shared video-host extractors.
-   Logic ported from the CloudStream extractors (GPL-3.0, https://github.com/recloudstream/cloudstream).
+   Logic ported from open-source extractors (GPL-3.0).
    Edit this file, then run `python3 build.py` to copy it into every plugin. */
 const EX = {
   UA: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0',
@@ -160,7 +160,7 @@ const EX = {
       let cur = eps[eps.length - 1], n = parseFloat(cur.number) || eps.length;
       for (let k = 0; k < 6; k++) {
         const d = await P.get(cur.id);
-        /* the episode page lists every episode in its sidebar, newest included (CloudStream reads div.episodelist too) */
+        /* the episode page lists every episode in its sidebar, newest included (div.episodelist is read too) */
         let added = 0;
         d.querySelectorAll('.episodelist a[href], .eplister a[href]').forEach(a => {
           const href = a.getAttribute('href'); if (!href || href === '#') { return; }
@@ -238,10 +238,10 @@ const EX = {
     return { urls: urls.filter((u, i) => urls.indexOf(u) === i), subs };
   },
 
-  /* the only servers we use (same as the CloudStream plugins): Dailymotion / GeoDailymotion, Rumble, ok.ru, Doodstream family */
+  /* the only servers we use (the usual set): Dailymotion / GeoDailymotion, Rumble, ok.ru, Doodstream family */
   DOOD: /(?:^|\/\/|\.)(?:dood[a-z0-9]*|d0+d|d000d|ds2(?:play|video)|dsvplay|vide0|vvide0|myvidplay|playmogo|do[o0]+d)\.[a-z]{2,}/i,
   STREAMTAPE: /(?:^|\/\/|\.)(?:streamtape|strtape|strcloud|streamadblocker|tapecontent|scloud|stape|strtpe)[a-z0-9]*\.[a-z]{2,}/i,
-  /* players that put the video address in the page or in a packed script (CloudStream: StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload) */
+  /* players that put the video address in the page or in a packed script (StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload) */
   PACKED: /(?:^|\/\/|\.)(?:(?:stream|embed|hls|s?fast|a|d|str|jod)?wish[a-z0-9]*|swhoi|medixiru|filemoon|moonplayer|kerapoxy|byse[a-z0-9]*|vidhide[a-z0-9]*|dhcplay|callistanise|ahvsh|dintezuvio|peytonepre|nathanfrom|smoothpre|minochinos|luluvdo|lulustream|lulu|luluvid|lulupl|vidmoly|mp4upload|mixdrop[a-z0-9]*|mxdrop|uqload[a-z0-9]*|sendvid|yourupload|vtbe|vidguard|vgfplay|listeamed)\.[a-z]{2,}/i,
   TURBO: /(?:^|\/\/|\.)(?:emturbovid|turbovidhls|turboviplay|turbovid)[a-z0-9]*\.[a-z]{2,}/i,
   allowed(src) { return this.PACKED.test(src) || this.TURBO.test(src) || /dailymotion\.com|ok\.ru|odnoklassniki\.ru|rumble\.com/i.test(src) || this.DOOD.test(src) || this.STREAMTAPE.test(src) || /(?:^|\/\/|\.)voe\.sx\//i.test(src) || this.SNIFF.test(src) || /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?)/i.test(src); },
@@ -252,7 +252,7 @@ const EX = {
       src = String(src || '');
       if (src.indexOf('//') === 0) { src = 'https:' + src; }
       let m;
-      /* Dailymotion and ok.ru give one playlist that hides its sizes: list 1080p / 720p / ... like CloudStream does (only sizes that open) */
+      /* Dailymotion and ok.ru give one playlist that hides its sizes: list 1080p / 720p / ... as usual (only sizes that open) */
       if ((m = src.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i) || src.match(/geo\.dailymotion\.com\/player.*video=([a-z0-9]+)/i) || src.match(/dai\.ly\/([a-z0-9]+)/i))) {
         let dm = await this.dailymotion(m[1], name, /geo\.dailymotion/i.test(src));
         /* the phone's plain requests are refused (403 / no answer): let the hidden browser load the player and catch the playlist it opens (at most 2 tries per 90 s so a long server list stays quick) */
@@ -306,7 +306,7 @@ const EX = {
     let r = await BZ.get(mu, { referer: embed, ua: this.PUA });
     let j = this.json(r.body);
     if (!j) {
-      /* like CloudStream's GeoDailymotion: ask as the geo player does (its address as embedder and referer) */
+      /* like the GeoDailymotion player: ask as the geo player does (its address as embedder and referer) */
       BZ.log('dailymotion: plain ask gave ' + r.status + ', trying the geo player way');
       r = await BZ.get(mu + '?embedder=' + encodeURIComponent('https://geo.dailymotion.com/player.html?video=' + id) + '&locale=en-US&dmV1st=1', { referer: 'https://geo.dailymotion.com/', ua: this.PUA });
       j = this.json(r.body);
@@ -315,7 +315,7 @@ const EX = {
     const subs = [];
     try { Object.keys((j.subtitles && j.subtitles.data) || {}).forEach(k => { const s = j.subtitles.data[k]; (s.urls || []).forEach(u => subs.push({ lang: s.label || k, url: u })); }); } catch (e) {}
     const out = [];
-    ((j.qualities && j.qualities.auto) || []).forEach(q => { if (q.url && /\.m3u8/.test(q.url)) { out.push({ name, url: q.url, type: 'hls', subs, headers: { ua: this.PUA } }); /* like CloudStream: no Referer/Origin on the manifest */ } });
+    ((j.qualities && j.qualities.auto) || []).forEach(q => { if (q.url && /\.m3u8/.test(q.url)) { out.push({ name, url: q.url, type: 'hls', subs, headers: { ua: this.PUA } }); /* no Referer/Origin on the manifest */ } });
     /* the manifest URL is refused to plain requests (phone http, our server, the player) but a real browser gets it.
        so read it through the phone's browser, and hand the player the quality playlists inside it (usually not protected) */
     if (out.length) {

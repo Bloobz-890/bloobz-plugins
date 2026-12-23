@@ -84,4 +84,4 @@ New sources only need a new file in `plugins/` and a line in `repo.json`; the ap
 - Extractors (`EXT.resolve`): Megacloud-family players, Abyss and other script-built players are read by watching the hidden browser play them (`EXT.sniff`), so no key has to be chased. Google Drive links work through `EXT.gdrive`. HubCloud is not supported yet.
 
 ## Home rows
-A plugin decides its own Home rows, like CloudStream's `mainPage`: a short list of (name, list address) pairs, each fetched on its own. Try a few address variants per row, drop a row that comes back empty or identical to an earlier one, then add whatever sections the site's own home page offers. Anikoto does this (`HOME_ROWS`).
+A plugin decides its own Home rows, like a `mainPage`: a short list of (name, list address) pairs, each fetched on its own. Try a few address variants per row, drop a row that comes back empty or identical to an earlier one, then add whatever sections the site's own home page offers. Anikoto does this (`HOME_ROWS`).

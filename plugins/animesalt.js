@@ -1,5 +1,5 @@
 /* Animesalt plugin for BlooBZ (animesalt.cx, Hindi-dubbed anime and cartoons).
-   Written from the logic of the CloudStream Animesalt provider by phisher98 (GPL-3.0).
+   Written from the logic of the Animesalt provider by phisher98 (GPL-3.0).
    Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside Animesalt. */
 (() => {
   const DEF = 'https://animesalt.cx';
@@ -121,7 +121,7 @@
   const resolve = async (embed, label) => {
     let host = '', origin = '';
     try { const u = new URL(embed); host = u.host; origin = u.origin; } catch (e) { return { name: label + ' (web)', url: embed, type: 'embed', quality: 'Auto' }; }
-    /* Abyss player: the page holds an encrypted list, a public decrypt service (the one CloudStream uses) opens it */
+    /* Abyss player: the page holds an encrypted list, a public decrypt service (a public one) opens it */
     if (/abyssplayer|short\.icu/i.test(host)) {
       const au = embed.replace('https://short.icu', 'https://abyssplayer.com');
       const AH = { Origin: 'https://playhydrax.com' };

@@ -1,5 +1,5 @@
 /* TheMoviesFlix plugin for BlooBZ (Hindi and English movies and series).
-   Written from the logic of the CloudStream TheMoviesFlix provider by KSHITIJ8473 (raghav repo).
+   Written from the logic of the TheMoviesFlix provider by KSHITIJ8473 (raghav repo).
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const FALLBACK = ['https://one.1moviesflix.lol', 'https://themoviesflixhq.com', 'https://moviesflixhq.com'];

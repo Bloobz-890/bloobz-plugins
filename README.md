@@ -19,13 +19,13 @@ Plugins are added to the table only after a phone test log with every step OK.
 - Plugin format: `PLUGIN_FORMAT.md`.
 | Animexin | v36 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
 | Donghua Stream | v1 | Same site theme as Animexin (donghuastream.org). Servers: Dailymotion, Rumble, Ok.ru. Not yet tested on a phone |
-| HiAnime | v1 | First version, built from the address list of the CloudStream HiAnime plugin (hianime.at). Not yet tested on a phone |
-| Anichi | v1 | First version, built from the address list of the CloudStream Anichi plugin (AllAnime). Not yet tested on a phone; episode links may need more work |
+| HiAnime | v1 | First version, built from the address list of the HiAnime plugin (hianime.at). Not yet tested on a phone |
+| Anichi | v1 | First version, built from the address list of the Anichi plugin (AllAnime). Not yet tested on a phone; episode links may need more work |
 | MovieBox | v24 | Moved here from the old plugin list, unchanged. Movies and series with Hindi and English dubs |
 | KissKH | v9 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
 | Animesalt | v7 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
 | AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
-| ReAnime | v21 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the CloudStream plugin |
+| ReAnime | v21 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the original plugin |
 | TheMoviesFlix | v6 | Hindi and English movies and series from the download pages (new, untested) |
 | HiCine | v1 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
 | Movy | v1 | Movies and TV shows with audio in many languages, many servers (new, untested) |

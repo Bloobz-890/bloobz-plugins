@@ -50,7 +50,7 @@ function bzXtra(d, base, idOf, picOf) {
   return o;
 }
 /*XTRA-END*/
-/* Anikoto plugin for BlooBZ. Search, details, posters, descriptions and episodes are read straight from anikoto.cz on your phone (like CloudStream).
+/* Anikoto plugin for BlooBZ. Search, details, posters, descriptions and episodes are read straight from anikoto.cz on your phone (like the original plugin).
    Video links are decrypted on the phone too; the BlooBZ API is only a backup if the phone route fails. */
 /*HLS-START*/
 const HLSQ = (() => {
@@ -58,7 +58,7 @@ const HLSQ = (() => {
   const attrs = s => { const o = {}; const re = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g; let m; while ((m = re.exec(s))) { o[m[1]] = m[2].replace(/^"|"$/g, ''); } return o; };
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res({ status: 0, body: '' }), ms))]);
   /* A stream that points at an HLS master playlist hides its picture sizes. Read the playlist and give back one stream per size
-     (best first) plus an "Auto" one, the way CloudStream lists 1080p / 720p / 480p. If the sound is a separate file, or the playlist
+     (best first) plus an "Auto" one, the way streaming apps list 1080p / 720p / 480p. If the sound is a separate file, or the playlist
      cannot be read, the stream is kept whole and only labelled with its best size. */
   async function expand(st) {
     if (!st || st.type !== 'hls' || /\d{3,4}p/i.test(st.quality || '')) { return [st]; }
@@ -335,7 +335,7 @@ const HLSQ = (() => {
     return rows.map(r => ({ title: r.title.replace(/\s*view all\s*$/i, '').trim() || 'Latest', items: parseList('<div id="list-items">' + r.els.map(e => e.outerHTML).join('') + '</div>') })).filter(r => r.items.length);
   }
 
-  /* rows the plugin declares itself (like CloudStream's mainPage): each is a list address (first one that works wins) */
+  /* rows the plugin declares itself (like a mainPage list): each is a list address (first one that works wins) */
   const HOME_ROWS = [
     ['Latest updated', /^(latest )?updated?$|recent/i, ['/updated', '/filter?sort=recently_updated']],
     ['Latest added', /^(latest )?added$|^new/i, ['/added', '/filter?sort=recently_added']],

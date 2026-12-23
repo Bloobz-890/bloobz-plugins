@@ -51,7 +51,7 @@ function bzXtra(d, base, idOf, picOf) {
 }
 /*XTRA-END*/
 /* AniZone plugin for BlooBZ (anizone.to): anime with English subtitles.
-   Written from the logic of the CloudStream AniZone provider by ycngmn, shipped in phisher98's repo (GPL-3.0).
+   Written from the logic of the AniZone provider by ycngmn, shipped in phisher98's repo (GPL-3.0).
    The site is a Livewire app: lists come from its own "update" calls, not from plain page HTML.
    First version, not tested against the live site: it writes what it sees to a log, read it by searching "log" inside AniZone. */
 (() => {

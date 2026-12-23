@@ -1,5 +1,5 @@
 /* Movy plugin for BlooBZ (movies and TV shows in many audio languages).
-   Written from the logic of the CloudStream Movy provider by KSHITIJ8473 (raghav repo).
+   Written from the logic of the Movy provider by KSHITIJ8473 (raghav repo).
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const FIREBASE = 'https://cloudstreampluginhelper-default-rtdb.firebaseio.com/.json';

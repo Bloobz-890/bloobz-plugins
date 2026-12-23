@@ -1,4 +1,4 @@
-/* MovieBox plugin for BlooBZ (movies and series). Logic ported from the CloudStream "MovieBox" provider by phisher98 (GPL-3.0).
+/* MovieBox plugin for BlooBZ (movies and series). Logic ported from the MovieBox provider by phisher98 (GPL-3.0).
    Needs the BlooBZ app's native networking (it signs every request with custom headers). */
 /*CRY-START*/
 /* BlooBZ shared crypto helpers (small, no dependencies): MD5, HMAC-MD5, AES-128-CBC, UTF-8 and Base64 for byte arrays. */
@@ -109,7 +109,7 @@ BZ.register({
   /* switched off until you tick them in Settings > Sections */
   OFF: ['In Cinema', 'South Indian', 'Reality TV'],
   hostIdx: 0, build: 0, token: '',
-  /* shown in Settings > Repositories > MovieBox > Settings (same idea as the CloudStream plugin's settings) */
+  /* shown in Settings > Repositories > MovieBox > Settings (same idea as the original plugin's settings) */
   get settings() {
     return [
       { key: 'host', label: 'Server', group: 'Connection', title: 'API host', type: 'choice', options: [{ v: '', label: 'Auto (try every host)' }].concat(this.HOSTS.map(h => ({ v: h, label: h.replace('https://', '') }))) },

@@ -1,5 +1,5 @@
 /* HiCine plugin for BlooBZ (Bollywood and Hollywood movies, web series, anime and TV in dual audio).
-   Written from the logic of the CloudStream HiCine provider by KSHITIJ8473 (raghav repo).
+   Written from the logic of the HiCine provider by KSHITIJ8473 (raghav repo).
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const APIS = ['https://hicine.help', 'https://hicine.biz'];
