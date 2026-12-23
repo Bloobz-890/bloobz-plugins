@@ -123,7 +123,7 @@
   const isJunk = h => JUNK.some(j => h.toLowerCase().indexOf(j) >= 0);
   const qualityOf = t => { const m = String(t).match(/(\d{3,4})p\b/i); if (m) { return Number(m[1]); } return /2160|4k|uhd/i.test(t) ? 2160 : 0; };
   const infoOf = t => (String(t).match(/[\[{(]([^\]})]+)[\]})]/g) || []).map(x => x.slice(1, -1).trim()).filter(x => x && !/^links$/i.test(x) && !/^\d{4}$/.test(x)).join(' · ');
-  const MIRRORS = ['mobilejsr.click', 'mobilejsr.best', 'nexdrive.beer', 'nexdrive.fit'];
+  const MIRRORS = ['mobilejsr.click', 'nexdrive.beer', 'nexdrive.fit'];
   const mirrors = u => { const h = hostOf(u); if (MIRRORS.indexOf(h) < 0) { return [u]; } return MIRRORS.map(m => u.replace(h, m)).filter((x, i, l) => l.indexOf(x) === i).sort((x, y) => (x === u ? -1 : 0) - (y === u ? -1 : 0)); };
   const mirror = u => /mobilejsr\.best/.test(u) ? u.replace('mobilejsr.best', 'nexdrive.beer') : (/nexdrive\.beer/.test(u) ? u.replace('nexdrive.beer', 'mobilejsr.best') : (/nexdrive\.fit/.test(u) ? u.replace('nexdrive.fit', 'mobilejsr.best') : u));
   const driveKey = u => u;
@@ -314,7 +314,12 @@
       const [drop, pixel, buzz, tg] = await Promise.all(['skydrop', 'pixeldrain', 'buzzheavier', 'telegram'].map(s => redirectOf(vb + '/go/' + token + '/' + s, vb + '/')));
       if (drop && drop.indexOf('googleusercontent') >= 0 && !/\.zip/i.test(drop.split('/').pop())) { out.push({ name: 'V-Drive Vegadrop', url: drop }); }
       if (pixel && hostOf(pixel).indexOf('pixeldrain') >= 0) { const id = pixel.split('?')[0].split('#')[0].split('/').pop(); if (id) { out.push({ name: 'V-Drive Pixeldrain', url: 'https://pixeldrain.com/api/file/' + id }); } }
-      if (buzz && buzz.indexOf('bzzhr.co') >= 0) { out.push({ name: 'V-Drive Buzzheavier', url: buzz }); }
+      if (buzz && buzz.indexOf('bzzhr.co') >= 0) {
+        /* the share page is a web page, its download button answers with the file address in a header */
+        let fu = '';
+        try { const br = await wait(BZ.nat(buzz.replace(/\/+$/, '') + '/download', { method: 'GET', headers: { referer: buzz, 'HX-Request': 'true' }, ua: UA, redirect: 'manual' }), 12000, null); const l = br ? (hdr(br, 'hx-redirect') || hdr(br, 'location')) : ''; if (l) { fu = absU(l, buzz); } } catch (e) { /* keep the page link */ }
+        out.push({ name: 'V-Drive Buzzheavier', url: fu || buzz });
+      }
       if (tg && tg.indexOf('tgfiles') >= 0) { out.push({ name: 'V-Drive Telegram', url: tg }); }
       return out;
     } catch (e) { log('vegadrive: ' + e.message); return []; }
@@ -384,7 +389,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 3,
+    version: 4,
     base: FALLBACK[0],
     test: 'avengers',
 
