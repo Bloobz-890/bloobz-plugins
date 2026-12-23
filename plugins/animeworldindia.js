@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 3,
+    version: 4,
     base: DEF,
     test: 'naruto',
 
@@ -165,6 +165,24 @@
                 if (ok) { good = h; break; }
               } catch (e) { log('playlist check: ' + e.message); }
             }
+            /* look inside once: the variant playlist and the first piece of video, so the log shows what the player will meet */
+            try {
+              const H = good || sets[0], ask = (u, o) => wait(BZ.nat(u, Object.assign({ method: 'GET', headers: Object.assign({ referer: H.referer, accept: '*/*' }, H.origin ? { origin: H.origin } : {}), ua: H.ua }, o || {})), 12000, null);
+              const mp = await ask(url); const mb = String((mp && mp.body) || '');
+              log('master: ' + mb.slice(0, 700).replace(/\r?\n/g, ' | '));
+              const lines = mb.split(/\r?\n/).map(x => x.trim());
+              const vi = lines.findIndex(x => /^#EXT-X-STREAM-INF/.test(x)); const vu = vi >= 0 ? lines.slice(vi + 1).find(x => x && x.charAt(0) !== '#') : '';
+              if (vu) {
+                const vurl = new URL(vu, url).href; const vp = await ask(vurl); const vb = String((vp && vp.body) || '');
+                log('variant ' + vurl.replace(/^https?:\/\//, '').slice(0, 70) + ' -> ' + (vp ? vp.status : 'no answer') + ', ' + vb.length + ' chars: ' + vb.slice(0, 400).replace(/\r?\n/g, ' | '));
+                const sl = vb.split(/\r?\n/).map(x => x.trim()).find(x => x && x.charAt(0) !== '#');
+                if (sl) {
+                  const surl = new URL(sl, vurl).href; const sp = await ask(surl, { binary: true, headers: Object.assign({ referer: H.referer, accept: '*/*', range: 'bytes=0-47' }, H.origin ? { origin: H.origin } : {}) });
+                  let hex = ''; try { hex = Array.from(atob(String((sp && sp.bodyB64) || '')).slice(0, 24)).map(c => ('0' + c.charCodeAt(0).toString(16)).slice(-2)).join(' '); } catch (e) { /* no bytes */ }
+                  log('first segment ' + surl.replace(/^https?:\/\//, '').slice(0, 70) + ' -> ' + (sp ? sp.status : 'no answer') + ', bytes: ' + hex);
+                }
+              }
+            } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
             out.push({ name: 'Anime World India', url, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
           }
