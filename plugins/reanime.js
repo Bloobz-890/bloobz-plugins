@@ -290,7 +290,7 @@
       }
 
       const out = [], seen = {};
-      /* FlixCloud download files (the same files the original plugin plays): the embed id gives a data page that holds a file id and a token */
+      /* FlixCloud download files: the embed id gives a data page that holds a file id and a token */
       const FLIX = 'https://flixcloud.cc', FUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
       const fhead = { referer: FLIX + '/', ua: FUA };
       const slot = (data, slots, key) => { const i = slots && slots[key]; return typeof i === 'number' ? data[i] : undefined; };
@@ -323,7 +323,7 @@
       });
       try { servers.forEach((sv, i) => BZ.log('ReAnime entry ' + (i + 1) + ': ' + JSON.stringify(sv).slice(0, 300))); } catch (e) { }
       BZ.log('ReAnime embeds: ' + embeds.map(e => e.name + ' ' + e.link.replace(/^https?:\/\//, '').slice(0, 60)).join(' | '));
-      /* like the original plugin: the lowest non-hardsub version is "Sub and Dub", version 3 is "Hardsub" */
+      /* the lowest non-hardsub version is "Sub and Dub", version 3 is "Hardsub" */
       const soft = embeds.filter(e => e.eid && e.vv !== 3).sort((x, y) => x.vv - y.vv)[0], hard = embeds.filter(e => e.eid && e.vv === 3)[0];
       const wanted = [soft && { em: soft, label: 'Sub and Dub' }, hard && { em: hard, label: 'Hardsub' }].filter(Boolean);
       const files = [];

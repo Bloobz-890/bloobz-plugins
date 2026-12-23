@@ -50,7 +50,7 @@ function bzXtra(d, base, idOf, picOf) {
   return o;
 }
 /*XTRA-END*/
-/* Anikoto plugin for BlooBZ. Search, details, posters, descriptions and episodes are read straight from anikoto.cz on your phone (like the original plugin).
+/* Anikoto plugin for BlooBZ. Search, details, posters, descriptions and episodes are read straight from anikoto.cz on your phone.
    Video links are decrypted on the phone too; the BlooBZ API is only a backup if the phone route fails. */
 /*HLS-START*//*HLS-END*/
 (() => {
@@ -289,7 +289,7 @@ function bzXtra(d, base, idOf, picOf) {
     return rows.map(r => ({ title: r.title.replace(/\s*view all\s*$/i, '').trim() || 'Latest', items: parseList('<div id="list-items">' + r.els.map(e => e.outerHTML).join('') + '</div>') })).filter(r => r.items.length);
   }
 
-  /* rows the plugin declares itself (like a mainPage list): each is a list address (first one that works wins) */
+  /* rows the plugin declares itself: each is a list address (first one that works wins) */
   const HOME_ROWS = [
     ['Latest updated', /^(latest )?updated?$|recent/i, ['/updated', '/filter?sort=recently_updated']],
     ['Latest added', /^(latest )?added$|^new/i, ['/added', '/filter?sort=recently_added']],

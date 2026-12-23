@@ -50,14 +50,14 @@ function bzXtra(d, base, idOf, picOf) {
   return o;
 }
 /*XTRA-END*/
-/* HiAnime plugin for BlooBZ (first version, written from the HiAnime plugin's address list; not yet tested on a phone). Site uses the common AnimeStream WordPress theme. */
+/* HiAnime plugin for BlooBZ (first version; not yet tested on a phone). Site uses the common AnimeStream WordPress theme. */
 /*HLS-START*/
 const HLSQ = (() => {
   const abs = (u, base) => { try { return new URL(u, base).href; } catch (e) { return u; } };
   const attrs = s => { const o = {}; const re = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g; let m; while ((m = re.exec(s))) { o[m[1]] = m[2].replace(/^"|"$/g, ''); } return o; };
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res({ status: 0, body: '' }), ms))]);
   /* A stream that points at an HLS master playlist hides its picture sizes. Read the playlist and give back one stream per size
-     (best first) plus an "Auto" one, the way streaming apps list 1080p / 720p / 480p. If the sound is a separate file, or the playlist
+     (best first) plus an "Auto" one, listing 1080p / 720p / 480p. If the sound is a separate file, or the playlist
      cannot be read, the stream is kept whole and only labelled with its best size. */
   async function expand(st, opt) {
     opt = opt || {};
@@ -112,7 +112,7 @@ const HLSQ = (() => {
 /*HLS-END*/
 /*EXT-START*/
 /* BlooBZ shared video-host extractors.
-   Logic ported from open-source extractors (GPL-3.0).
+   Based on open-source work (GPL-3.0).
    Edit this file, then run `python3 build.py` to copy it into every plugin. */
 const EX = {
   UA: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0',
@@ -238,7 +238,7 @@ const EX = {
     return { urls: urls.filter((u, i) => urls.indexOf(u) === i), subs };
   },
 
-  /* the only servers we use (the usual set): Dailymotion / GeoDailymotion, Rumble, ok.ru, Doodstream family */
+  /* the only servers we use: Dailymotion / GeoDailymotion, Rumble, ok.ru, Doodstream family */
   DOOD: /(?:^|\/\/|\.)(?:dood[a-z0-9]*|d0+d|d000d|ds2(?:play|video)|dsvplay|vide0|vvide0|myvidplay|playmogo|do[o0]+d)\.[a-z]{2,}/i,
   STREAMTAPE: /(?:^|\/\/|\.)(?:streamtape|strtape|strcloud|streamadblocker|tapecontent|scloud|stape|strtpe)[a-z0-9]*\.[a-z]{2,}/i,
   /* players that put the video address in the page or in a packed script (StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload) */
@@ -306,7 +306,7 @@ const EX = {
     let r = await BZ.get(mu, { referer: embed, ua: this.PUA });
     let j = this.json(r.body);
     if (!j) {
-      /* like the GeoDailymotion player: ask as the geo player does (its address as embedder and referer) */
+      /* ask as the geo player does (its address as embedder and referer) */
       BZ.log('dailymotion: plain ask gave ' + r.status + ', trying the geo player way');
       r = await BZ.get(mu + '?embedder=' + encodeURIComponent('https://geo.dailymotion.com/player.html?video=' + id) + '&locale=en-US&dmV1st=1', { referer: 'https://geo.dailymotion.com/', ua: this.PUA });
       j = this.json(r.body);
@@ -592,7 +592,7 @@ const EX = {
 };
 /*EXT-END*/
 
-/* Anichi = the AllAnime / AllManga catalogue (api.allanime.day), the same one the original Anichi plugin reads. */
+/* Anichi = the AllAnime / AllManga catalogue (api.allanime.day). */
 BZ.register({
   id: 'anichi',
   name: 'Anichi',

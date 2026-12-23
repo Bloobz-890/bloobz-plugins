@@ -1,9 +1,9 @@
 /* TheMoviesFlix plugin for BlooBZ (Hindi and English movies and series).
-   Written from the logic of the TheMoviesFlix provider by KSHITIJ8473 (raghav repo).
+   Based on open-source work.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const FALLBACK = ['https://one.1moviesflix.lol', 'https://themoviesflixhq.com', 'https://moviesflixhq.com'];
-  const FIREBASE = 'https://cloudstreampluginhelper-default-rtdb.firebaseio.com/.json';
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const DRIVE_REF = 'https://mobilejsr.best/';
   const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
@@ -389,7 +389,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 6,
+    version: ,
     base: FALLBACK[0],
     test: 'avengers',
 

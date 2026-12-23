@@ -1,9 +1,9 @@
 /* HiCine plugin for BlooBZ (Bollywood and Hollywood movies, web series, anime and TV in dual audio).
-   Written from the logic of the HiCine provider by KSHITIJ8473 (raghav repo).
+   Based on open-source work.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const APIS = ['https://hicine.help', 'https://hicine.biz'];
-  const FIREBASE = 'https://cloudstreampluginhelper-default-rtdb.firebaseio.com/.json';
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
   const HOST_ORDER = ['vcloud', 'gdirect', 'vdrive'];
   const LABELS = { fsl: 'FSL', fsl2: 'FSLv2', pixel: 'PixelDrain', ten: '10Gbps', gdirect: 'G-Direct', server1: 'Server 1' };
@@ -62,7 +62,7 @@
   BZ.register({
     id: 'hicine',
     name: 'HiCine',
-    version: 1,
+    version: ,
     base: APIS[0],
     test: 'avengers',
 

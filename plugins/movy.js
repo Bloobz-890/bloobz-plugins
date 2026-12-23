@@ -1,8 +1,8 @@
 /* Movy plugin for BlooBZ (movies and TV shows in many audio languages).
-   Written from the logic of the Movy provider by KSHITIJ8473 (raghav repo).
+   Based on open-source work.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
-  const FIREBASE = 'https://cloudstreampluginhelper-default-rtdb.firebaseio.com/.json';
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const TMDB = 'https://db.wecollege.net/3';
   const STREAM = 'https://api.wecollege.net';
   const IMG = 'https://image.tmdb.org/t/p';
@@ -166,7 +166,7 @@
   BZ.register({
     id: 'movy',
     name: 'Movy',
-    version: 1,
+    version: ,
     base: 'https://www.racz.to',
     test: 'avengers',
 

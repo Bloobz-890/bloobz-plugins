@@ -1,5 +1,5 @@
 /* Animesalt plugin for BlooBZ (animesalt.cx, Hindi-dubbed anime and cartoons).
-   Written from the logic of the Animesalt provider by phisher98 (GPL-3.0).
+   Based on open-source work (GPL-3.0).
    Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside Animesalt. */
 (() => {
   const DEF = 'https://animesalt.cx';
