@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 2,
+    version: 3,
     base: DEF,
     test: 'naruto',
 
@@ -152,7 +152,21 @@
           log('getVideo ' + pb.replace(/^https?:\/\//, '') + ' -> ' + r.status + (src ? ', stream found' : ', no stream: ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')));
           if (src) {
             const url = /^https?:/.test(src) ? src : pb + src;
-            out.push({ name: 'Anime World India', url, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: { referer: pb + '/', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' } });
+            /* ask the playlist once with a few header sets and keep the one that really returns a playlist (the log shows what came back) */
+            const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+            const sets = [{ referer: pb + '/', ua: WIN }, { referer: pb + '/', origin: pb, ua: WIN }, { referer: pb + '/', ua: UA }, { referer: BASE + '/', ua: WIN }];
+            let good = null;
+            for (const h of sets) {
+              try {
+                const pr = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: h.referer, accept: '*/*' }, h.origin ? { origin: h.origin } : {}), ua: h.ua }), 10000, null);
+                const body = pr ? String(pr.body || '') : '';
+                const ok = /^\s*#EXTM3U/.test(body);
+                log('playlist (' + (h.origin ? 'origin ' : '') + h.referer.replace(/^https?:\/\//, '').slice(0, 24) + ', ' + (h.ua === WIN ? 'desktop' : 'phone') + ') -> ' + (pr ? pr.status : 'no answer') + ', ' + body.length + ' chars, starts "' + body.slice(0, 60).replace(/[^\x20-\x7e]/g, '.') + '"' + (ok ? ' OK' : ''));
+                if (ok) { good = h; break; }
+              } catch (e) { log('playlist check: ' + e.message); }
+            }
+            const hh = good || sets[0];
+            out.push({ name: 'Anime World India', url, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
           }
         } catch (e) { log('getVideo: ' + e.message); }
       }
