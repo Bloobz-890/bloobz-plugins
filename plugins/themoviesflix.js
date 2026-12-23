@@ -384,7 +384,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 2,
+    version: 3,
     base: FALLBACK[0],
     test: 'avengers',
 
@@ -475,6 +475,20 @@
           });
         }));
       }));
+      /* ask each file for its first bytes, a link that answers with an error or a web page is dropped before it reaches the player */
+      const live = [];
+      await Promise.all(out.map(async st => {
+        let code = 0, ct = '';
+        try {
+          const r = await wait(BZ.nat(st.url, { method: 'GET', headers: Object.assign({ range: 'bytes=0-1023' }, st.headers.referer ? { referer: st.headers.referer } : {}), ua: UA }), 9000, null);
+          if (r) { code = r.status; ct = hdr(r, 'content-type'); }
+        } catch (e) { /* unknown */ }
+        const ok = code === 200 || code === 206;
+        const page = /text\/html|application\/json/i.test(ct);
+        log('  check ' + st.name.slice(0, 40) + ' ' + st.quality + ' -> ' + (code || 'no answer') + (ct ? ' ' + ct.split(';')[0] : '') + (ok && !page ? ' ok' : ' dropped'));
+        if (ok && !page) { live.push(st); }
+      }));
+      out.length = 0; Array.prototype.push.apply(out, live);
       out.sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
       log('streams ready: ' + out.length);
       if (!out.length) { throw new Error('No playable link was found (the file hosts may be blocking this phone).'); }
