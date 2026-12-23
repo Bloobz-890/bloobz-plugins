@@ -166,7 +166,7 @@
    "name": "TheMoviesFlix",
    "description": "Hindi and English movies and series, Netflix, Prime and more",
    "lang": "en",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/themoviesflix.js",
    "category": [

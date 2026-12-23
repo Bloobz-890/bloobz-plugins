@@ -318,7 +318,7 @@
         /* the share page is a web page, its download button answers with the file address in a header */
         let fu = '';
         try { const br = await wait(BZ.nat(buzz.replace(/\/+$/, '') + '/download', { method: 'GET', headers: { referer: buzz, 'HX-Request': 'true' }, ua: UA, redirect: 'manual' }), 12000, null); const l = br ? (hdr(br, 'hx-redirect') || hdr(br, 'location')) : ''; if (l) { fu = absU(l, buzz); } } catch (e) { /* keep the page link */ }
-        out.push({ name: 'V-Drive Buzzheavier', url: fu || buzz });
+        if (fu) { out.push({ name: 'V-Drive Buzzheavier', url: fu }); } else { log('buzzheavier gave no file address, skipped'); }
       }
       if (tg && tg.indexOf('tgfiles') >= 0) { out.push({ name: 'V-Drive Telegram', url: tg }); }
       return out;
@@ -389,7 +389,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 5,
+    version: 6,
     base: FALLBACK[0],
     test: 'avengers',
 

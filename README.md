@@ -26,7 +26,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | Animesalt | v7 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
 | AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
 | ReAnime | v21 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the CloudStream plugin |
-| TheMoviesFlix | v5 | Hindi and English movies and series from the download pages (new, untested) |
+| TheMoviesFlix | v6 | Hindi and English movies and series from the download pages (new, untested) |
 
 ## Featured collections
 
