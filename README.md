@@ -27,6 +27,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | AniZone | v4 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
 | ReAnime | v21 | Plays the FlixCloud download files (sub and dub, hardsub) natively, like the CloudStream plugin |
 | TheMoviesFlix | v6 | Hindi and English movies and series from the download pages (new, untested) |
+| HiCine | v1 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
 
 ## Featured collections
 

@@ -173,6 +173,19 @@
     "movies",
     "series"
    ]
+  },
+  {
+   "id": "hicine",
+   "name": "HiCine",
+   "description": "Bollywood and Hollywood movies, web series and anime in dual audio",
+   "lang": "hi",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/hicine.js",
+   "category": [
+    "movies",
+    "series"
+   ]
   }
  ]
 }
