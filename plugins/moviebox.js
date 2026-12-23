@@ -1,4 +1,4 @@
-/* MovieBox plugin for BlooBZ (movies and series). Based on open-source work (GPL-3.0).
+/* MovieBox plugin for BlooBZ (movies and series). BlooBZ (GPL-3.0).
    Needs the BlooBZ app's native networking (it signs every request with custom headers). */
 /*CRY-START*/
 /* BlooBZ shared crypto helpers (small, no dependencies): MD5, HMAC-MD5, AES-128-CBC, UTF-8 and Base64 for byte arrays. */

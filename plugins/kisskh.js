@@ -1,4 +1,4 @@
-/* KissKH plugin for BlooBZ (Korean / Chinese / Asian drama). Based on open-source work (GPL-3.0). */
+/* KissKH plugin for BlooBZ (Korean / Chinese / Asian drama). BlooBZ (GPL-3.0). */
 /*CRY-START*/
 /* BlooBZ shared crypto helpers (small, no dependencies): MD5, HMAC-MD5, AES-128-CBC, UTF-8 and Base64 for byte arrays. */
 const CRY = (() => {

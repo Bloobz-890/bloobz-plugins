@@ -1,5 +1,5 @@
 /* TheMoviesFlix plugin for BlooBZ (Hindi and English movies and series).
-   Based on open-source work.
+   BlooBZ.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const FALLBACK = ['https://one.1moviesflix.lol', 'https://themoviesflixhq.com', 'https://moviesflixhq.com'];

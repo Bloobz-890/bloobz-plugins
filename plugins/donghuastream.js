@@ -112,7 +112,7 @@ const HLSQ = (() => {
 /*HLS-END*/
 /*EXT-START*/
 /* BlooBZ shared video-host extractors.
-   Based on open-source work (GPL-3.0).
+   BlooBZ (GPL-3.0).
    Edit this file, then run `python3 build.py` to copy it into every plugin. */
 const EX = {
   UA: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0',

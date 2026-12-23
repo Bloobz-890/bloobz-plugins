@@ -1,5 +1,5 @@
 /* HiCine plugin for BlooBZ (Bollywood and Hollywood movies, web series, anime and TV in dual audio).
-   Based on open-source work.
+   BlooBZ.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const APIS = ['https://hicine.help', 'https://hicine.biz'];

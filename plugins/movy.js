@@ -1,5 +1,5 @@
 /* Movy plugin for BlooBZ (movies and TV shows in many audio languages).
-   Based on open-source work.
+   BlooBZ.
    Not tested against the live site yet: the test log shows every step, send it back if something fails. */
 (() => {
   const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
