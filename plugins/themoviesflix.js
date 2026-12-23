@@ -21,19 +21,30 @@
     return '';
   };
   const clean = s => String(s || '').replace(/[|~,^]/g, ' ').replace(/\s+/g, ' ').trim();
-  const BH = ref => { const h = { 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' }; return h; };
+  const BH = ref => ({
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9',
+    'sec-ch-ua': '"Chromium";v="131", "Not_A Brand";v="24"', 'sec-ch-ua-mobile': '?0', 'sec-ch-ua-platform': '"Windows"',
+    'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': ref ? 'same-origin' : 'none', 'Sec-Fetch-User': '?1', 'Upgrade-Insecure-Requests': '1'
+  });
 
   /* one page: from the phone first (the site may block servers), then through the BlooBZ server */
   const fetchText = async (url, ref, extra) => {
     extra = extra || {};
+    const rf = ref || '';
+    let first = null;
     if (typeof BZ.nat === 'function' && !extra.method) {
       try {
-        const r = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: ref || origin(url) + '/' }, BH(), extra.headers || {}), ua: UA }), 15000, null);
-        if (r && r.status) { return { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'phone' }; }
+        const r = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: rf || origin(url) + '/' }, BH(rf), extra.headers || {}), ua: UA }), 15000, null);
+        if (r && r.status) {
+          first = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'phone' };
+          if (r.status < 400 || r.status === 404) { return first; }
+        }
       } catch (e) { /* fall back */ }
     }
-    const r = await wait(BZ.get(url, Object.assign({ referer: ref || origin(url) + '/', ua: UA }, extra, { headers: Object.assign(BH(), extra.headers || {}) })), 25000, { status: 0, body: '' });
-    return { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'server' };
+    const r = await wait(BZ.get(url, Object.assign({ referer: rf || origin(url) + '/', ua: UA }, extra, { headers: Object.assign(BH(rf), extra.headers || {}) })), 25000, { status: 0, body: '' });
+    const sv = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'server' };
+    if (first && !(sv.status >= 200 && sv.status < 300)) { return first; }
+    return sv;
   };
   const blocked = t => /challenge-platform|Just a moment/i.test(t);
 
@@ -112,8 +123,10 @@
   const isJunk = h => JUNK.some(j => h.toLowerCase().indexOf(j) >= 0);
   const qualityOf = t => { const m = String(t).match(/(\d{3,4})p\b/i); if (m) { return Number(m[1]); } return /2160|4k|uhd/i.test(t) ? 2160 : 0; };
   const infoOf = t => (String(t).match(/[\[{(]([^\]})]+)[\]})]/g) || []).map(x => x.slice(1, -1).trim()).filter(x => x && !/^links$/i.test(x) && !/^\d{4}$/.test(x)).join(' · ');
+  const MIRRORS = ['mobilejsr.click', 'mobilejsr.best', 'nexdrive.beer', 'nexdrive.fit'];
+  const mirrors = u => { const h = hostOf(u); if (MIRRORS.indexOf(h) < 0) { return [u]; } return MIRRORS.map(m => u.replace(h, m)).filter((x, i, l) => l.indexOf(x) === i).sort((x, y) => (x === u ? -1 : 0) - (y === u ? -1 : 0)); };
   const mirror = u => /mobilejsr\.best/.test(u) ? u.replace('mobilejsr.best', 'nexdrive.beer') : (/nexdrive\.beer/.test(u) ? u.replace('nexdrive.beer', 'mobilejsr.best') : (/nexdrive\.fit/.test(u) ? u.replace('nexdrive.fit', 'mobilejsr.best') : u));
-  const driveKey = u => u.replace('nexdrive.beer', 'mobilejsr.best').replace('nexdrive.fit', 'mobilejsr.best');
+  const driveKey = u => u;
 
   const parseDrive = html => {
     const doc = BZ.html(html);
@@ -152,11 +165,11 @@
     if (c && Date.now() - c.t < 300000) { return c.p; }
     const dom = await domain();
     let p = null;
-    const tries = [key]; if (mirror(key) !== key) { tries.push(mirror(key)); }
+    const tries = mirrors(key);
     for (const u of tries) {
       if (p) { break; }
       const r = await fetchText(u, dom + '/');
-      log('drive page ' + hostOf(u) + ' -> ' + r.status + ', ' + r.body.length + ' chars (' + r.via + ')');
+      log('drive page ' + hostOf(u) + ' -> ' + r.status + ', ' + r.body.length + ' chars (' + r.via + ')' + (r.status !== 200 ? ' starts: ' + r.body.slice(0, 120).replace(/\s+/g, ' ') : ''));
       if (r.status === 200 && !blocked(r.body)) { p = parseDrive(r.body); if (/zip/i.test(p.title)) { p = null; } }
     }
     driveCache[key] = { t: Date.now(), p };
@@ -371,7 +384,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 1,
+    version: 2,
     base: FALLBACK[0],
     test: 'avengers',
 
