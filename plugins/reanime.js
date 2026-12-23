@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 19,
+    version: 20,
     base: BASE,
 
     async api(path, extra) {
@@ -335,7 +335,7 @@
       const srcOf = f => ({ name: f.label + (f.size ? ' ' + f.size : ''), url: f.url, type: 'mp4', quality: f.quality ? f.quality + 'p' : 'Auto', headers: fhead });
       const isOk = {};
       /* the list: finished files first, files still being built last and marked, so the menu never loses an entry */
-      const mk = () => uniq.slice().sort((x, y) => (!isOk[x.url] - !isOk[y.url]) || ((x.label === 'Hardsub') - (y.label === 'Hardsub'))).map(f => { const o = srcOf(f); if (!isOk[f.url]) { o.name += ' preparing'; } return o; });
+      const mk = () => uniq.slice().sort((x, y) => (!isOk[x.url] - !isOk[y.url]) || (isOk[x.url] ? ((x.label === 'Hardsub') - (y.label === 'Hardsub')) : ((y.label === 'Hardsub') - (x.label === 'Hardsub')))).map(f => { const o = srcOf(f); if (!isOk[f.url]) { o.name += ' preparing'; } return o; });
       await Promise.all(uniq.map(async f => { if (await isReady(f.url)) { isOk[f.url] = 1; } }));
       if (!uniq.some(f => isOk[f.url]) && uniq.length) {
         for (let t = 0; t < 7 && !uniq.some(f => isOk[f.url]); t++) {
