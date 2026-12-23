@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 18,
+    version: 19,
     base: BASE,
 
     async api(path, extra) {
@@ -307,7 +307,7 @@
         const res = String(slot(data, video, 'resolution') || ''), size = String(slot(data, video, 'sizeHuman') || '');
         /* asking for progress also starts the build on their side */
         BZ.get(base + '/download/' + fileId + '/progress?token=' + token, fhead).catch(() => {});
-        return { fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url: base + '/download/' + fileId + '?token=' + token };
+        return { prog: base + '/download/' + fileId + '/progress?token=' + token, fileId, size, quality: (res.match(/(\d{3,4})p/) || [])[1] || '', url: base + '/download/' + fileId + '?token=' + token };
       };
       /* is the built file there yet? (a 2-byte range request) */
       const isReady = async url => {
@@ -350,6 +350,14 @@
           for (let t = 0; t < 60 && uniq.some(f => !isOk[f.url]); t++) {
             await new Promise(res => setTimeout(res, 3000));
             for (const f of uniq) {
+              if (!isOk[f.url]) {
+                /* keep asking for progress: it keeps the build going and tells how far it is */
+                try {
+                  const pr = await Promise.race([BZ.get(f.prog, fhead), new Promise(res => setTimeout(() => res({ status: 0, body: '' }), 4000))]);
+                  const txt = String(pr.body || '').replace(/\s+/g, ' ').slice(0, 160);
+                  if (txt !== f.lastTxt) { f.lastTxt = txt; BZ.log('ReAnime ' + f.label + ' build: ' + pr.status + ' ' + txt); }
+                } catch (e) { }
+              }
               if (!isOk[f.url] && await isReady(f.url)) {
                 isOk[f.url] = 1; BZ.log('ReAnime ' + f.label + ' is ready now');
                 try { BZ.part && BZ.part(id, mk()); } catch (e) { }
