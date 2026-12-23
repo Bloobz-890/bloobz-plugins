@@ -160,6 +160,19 @@
    "category": [
     "anime"
    ]
+  },
+  {
+   "id": "themoviesflix",
+   "name": "TheMoviesFlix",
+   "description": "Hindi and English movies and series, Netflix, Prime and more",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/themoviesflix.js",
+   "category": [
+    "movies",
+    "series"
+   ]
   }
  ]
 }
