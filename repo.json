@@ -186,6 +186,19 @@
     "movies",
     "series"
    ]
+  },
+  {
+   "id": "movy",
+   "name": "Movy",
+   "description": "Movies and TV shows with audio in many languages",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/movy.js",
+   "category": [
+    "movies",
+    "series"
+   ]
   }
  ]
 }
