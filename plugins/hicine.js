@@ -62,7 +62,7 @@
   BZ.register({
     id: 'hicine',
     name: 'HiCine',
-    version: ,
+    version: 2,
     base: APIS[0],
     test: 'avengers',
 

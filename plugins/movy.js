@@ -166,7 +166,7 @@
   BZ.register({
     id: 'movy',
     name: 'Movy',
-    version: ,
+    version: 2,
     base: 'https://www.racz.to',
     test: 'avengers',
 

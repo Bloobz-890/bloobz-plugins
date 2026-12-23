@@ -389,7 +389,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: ,
+    version: 7,
     base: FALLBACK[0],
     test: 'avengers',
 
