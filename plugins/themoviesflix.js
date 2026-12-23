@@ -389,7 +389,7 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 4,
+    version: 5,
     base: FALLBACK[0],
     test: 'avengers',
 
@@ -475,7 +475,9 @@
           log('  ' + hostOf(h) + ' -> ' + got.length + ' streams');
           got.forEach(s => {
             if (seenUrl[s.url]) { return; } seenUrl[s.url] = 1;
-            const nm = clean(s.name + (p.info ? ' ' + p.info : ''));
+            /* the same server keeps one name for every quality, so the player lists 480p, 720p and 1080p in its Quality menu (size and codec stay out of the name) */
+            const lg = ((p.info || '').match(/hindi|english|tamil|telugu|malayalam|kannada|bengali|punjabi|dual audio|multi audio/gi) || []).map(x => x.toLowerCase()).filter((x, i, l) => l.indexOf(x) === i).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
+            const nm = clean(s.name + (lg ? ' ' + lg : ''));
             out.push({ name: nm, url: s.url, type: 'mp4', quality: p.quality ? p.quality + 'p' : 'Auto', headers: Object.assign({ ua: UA }, s.headers || {}) });
           });
         }));
