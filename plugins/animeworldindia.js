@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 12,
+    version: 13,
     base: DEF,
     test: 'naruto',
 
@@ -173,7 +173,7 @@
               log('master has ' + mb.length + ' chars'); mb.replace(/URI="([^"]{0,24})[^"]*"/g, 'URI="$1~"').split(/\r?\n/).filter(Boolean).slice(0, 40).forEach((ln, k) => log('m' + (k + 1) + ': ' + ln.slice(0, 150)));
               const lines = mb.split(/\r?\n/).map(x => x.trim());
               /* one entry per quality: the player gets the video playlist itself, so the separate audio tracks (their playlists are broken) are never opened */
-              lines.forEach((x, k) => { if (/^#EXT-X-STREAM-INF/.test(x)) { const rs = /RESOLUTION=\d+x(\d+)/.exec(x), u2 = lines.slice(k + 1).find(y => y && y.charAt(0) !== '#'); if (rs && u2) { VAR.push({ h: Number(rs[1]), url: new URL(u2, url).href }); } } });
+              lines.forEach((x, k) => { if (/^#EXT-X-STREAM-INF/.test(x)) { const rs = /RESOLUTION=\d+x(\d+)/.exec(x), u2 = lines.slice(k + 1).find(y => y && y.charAt(0) !== '#'); if (rs && u2) { VAR.push({ h: Number(rs[1]), idx: VAR.length, url: new URL(u2, url).href }); } } });
               const vi = lines.findIndex(x => /^#EXT-X-STREAM-INF/.test(x)); const vu = vi >= 0 ? lines.slice(vi + 1).find(x => x && x.charAt(0) !== '#') : '';
               if (vu) {
                 const vurl = new URL(vu, url).href; const vp = await ask(vurl); const vb = String((vp && vp.body) || '');
@@ -199,26 +199,47 @@
             } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
             const hdr = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
-            /* every playlist and video piece goes through the app's local helper: it asks with the right headers and hands the player a clean copy */
-            let routed = null;
+            /* every playlist and video piece goes through the app's local helper: it asks with the right headers and hands the player a clean copy.
+               The sound lives in separate audio tracks whose playlists lack a target duration, so the helper adds it and marks one track as the default. */
+            let mk = null;
             try {
               BZ.need('proxy,listmark');
-              const pxs = {};
-              const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: Object.assign({}, hdr, { extra: { Accept: '*/*' } }), playlist: (path, b64) => {
-                let text = ''; try { text = BZ.crypto.str(BZ.crypto.b64d(b64)); } catch (e) { return null; }
-                if (!/^\s*#EXTM3U/.test(text)) { return null; }
-                const from = origin + '/' + path;
-                const outp = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).filter(x => !/^#EXT-X-MEDIA:.*TYPE=AUDIO/.test(x)).map(x => {
-                  if (x.charAt(0) === '#') { return x.replace(/URI="([^"]+)"/, (m0, u) => 'URI="' + routed(u, from, false) + '"').replace(/,AUDIO="[^"]*"/, ''); }
-                  return routed(x, from, /#EXT-X-STREAM-INF/.test(text));
-                }).join('\n');
-                return { bodyB64: BZ.crypto.b64e(BZ.crypto.utf8(outp)), contentType: 'application/vnd.apple.mpegurl' };
-              } }));
-              routed = (ref, from, isList) => { const u = new URL(ref, from), px = proxyFor(u.origin); if (!px || !px.url) { return u.href; } return px.url + (u.pathname + u.search).replace(/^\//, '') + (isList ? (u.search ? '&' : '?') + 'bzl=1' : ''); };
-            } catch (e) { log('helper: ' + e.message); routed = null; }
+              mk = keep => {
+                const pxs = {}; let routed;
+                const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: Object.assign({}, hdr, { extra: { Accept: '*/*' } }), playlist: (path, b64) => {
+                  let text = ''; try { text = BZ.crypto.str(BZ.crypto.b64d(b64)); } catch (e) { return null; }
+                  if (!/^\s*#EXTM3U/.test(text)) { return null; }
+                  const from = origin + '/' + path;
+                  let L = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+                  const master = L.some(x => /^#EXT-X-STREAM-INF/.test(x));
+                  if (master) {
+                    let si = -1; const keepL = [];
+                    for (let i = 0; i < L.length; i++) { if (/^#EXT-X-STREAM-INF/.test(L[i])) { si++; if (si !== keep) { i++; continue; } } keepL.push(L[i]); }
+                    L = keepL;
+                    if (!L.some(x => /^#EXT-X-MEDIA:.*DEFAULT=YES/.test(x))) {
+                      let done = false; const want = L.some(x => /^#EXT-X-MEDIA:.*LANGUAGE="hin"/.test(x)) ? /LANGUAGE="hin"/ : /./;
+                      L = L.map(x => { if (!done && /^#EXT-X-MEDIA:.*TYPE=AUDIO/.test(x) && want.test(x)) { done = true; return x.replace('DEFAULT=NO', 'DEFAULT=YES'); } return x; });
+                    }
+                  } else if (L.some(x => /^#EXTINF/.test(x))) {
+                    if (!L.some(x => /^#EXT-X-TARGETDURATION/.test(x))) {
+                      let mx = 2; L.forEach(x => { const m0 = /^#EXTINF:([\d.]+)/.exec(x); if (m0 && +m0[1] > mx) { mx = +m0[1]; } });
+                      const vi = L.findIndex(x => /^#EXT-X-VERSION/.test(x)); L.splice(vi >= 0 ? vi + 1 : 1, 0, '#EXT-X-TARGETDURATION:' + Math.ceil(mx));
+                    }
+                    if (!L.some(x => /^#EXT-X-ENDLIST/.test(x))) { L.push('#EXT-X-ENDLIST'); }
+                  }
+                  const outp = L.map(x => {
+                    if (x.charAt(0) === '#') { return x.replace(/URI="([^"]+)"/, (m0, u) => 'URI="' + routed(u, from, /^#EXT-X-MEDIA/.test(x)) + '"'); }
+                    return routed(x, from, master);
+                  }).join('\n');
+                  return { bodyB64: BZ.crypto.b64e(BZ.crypto.utf8(outp)), contentType: 'application/vnd.apple.mpegurl' };
+                } }));
+                routed = (ref, from, isList) => { const u = new URL(ref, from), px = proxyFor(u.origin); if (!px || !px.url) { return u.href; } return px.url + (u.pathname + u.search).replace(/^\//, '') + (isList ? (u.search ? '&' : '?') + 'bzl=1' : ''); };
+                return routed;
+              };
+            } catch (e) { log('helper: ' + e.message); mk = null; }
             if (VAR.length) {
-              VAR.sort((x, y) => y.h - x.h).forEach(v => out.push({ name: 'Anime World India', url: routed ? routed(v.url, v.url, true) : v.url, type: 'hls', quality: v.h + 'p', headers: hdr }));
-              log('playing ' + VAR.length + ' qualities ' + (routed ? 'through the helper' : 'directly'));
+              VAR.sort((x, y) => y.h - x.h).forEach(v => out.push({ name: 'Anime World India', url: mk ? mk(v.idx)(url, url, true) : v.url, type: 'hls', quality: v.h + 'p', headers: hdr }));
+              log('playing ' + VAR.length + ' qualities ' + (mk ? 'through the helper, with audio tracks' : 'directly (no sound)'));
             }
             else { out.push({ name: 'Anime World India', url, fix: 2, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: hdr }); }
           }
