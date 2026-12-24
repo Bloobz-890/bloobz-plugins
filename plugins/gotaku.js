@@ -28,15 +28,22 @@
   const siteHdr = extra => Object.assign({ referer: SITE + '/', accept: 'application/json' }, BROWSER, { 'Sec-Fetch-Site': 'same-origin' }, extra || {});
   const bytesOf = r => { try { return r && r.bodyB64 ? C().b64d(String(r.bodyB64)) : null; } catch (e) { return null; } };
 
-  /* the phone fetches binary answers; the edge answers 426 now and then, one retry clears it */
+  /* the site limits how fast it is asked (answers 429): requests go out one after another with a small gap, a 429 waits and tries again,
+     and an answer is kept for a minute so the same page is not asked twice */
+  let lastAt = 0, chain = Promise.resolve();
+  const slot = () => { const t = chain.then(async () => { const w = lastAt + 300 - Date.now(); if (w > 0) { await new Promise(res => setTimeout(res, w)); } lastAt = Date.now(); }); chain = t.catch(() => {}); return t; };
+  const MEM = {};
   const getBytes = async (url, headers) => {
-    for (let i = 0; i < 3; i++) {
+    const hit = MEM[url]; if (hit && Date.now() - hit.t < 60000) { return hit.b; }
+    for (let i = 0; i < 5; i++) {
       try {
+        await slot();
         const r = await wait(BZ.nat(url, { method: 'GET', headers, ua: WIN, binary: true }), 15000, null);
-        if (r && r.status >= 200 && r.status < 300) { return bytesOf(r); }
-        if (r && r.status !== 426) { log('GET ' + url.replace(/^https?:\/\/[^/]+/, '').slice(0, 60) + ' -> ' + r.status); return null; }
+        if (r && r.status >= 200 && r.status < 300) { const b = bytesOf(r); if (/\/api\/v1\//.test(url)) { MEM[url] = { t: Date.now(), b }; } return b; }
+        if (r && r.status !== 426 && r.status !== 429) { log('GET ' + url.replace(/^https?:\/\/[^/]+/, '').slice(0, 60) + ' -> ' + r.status); return null; }
+        if (r && r.status === 429) { log('slow down (429), waiting'); }
       } catch (e) { log('fetch failed: ' + e.message); }
-      await new Promise(res => setTimeout(res, 700 + i * 500));
+      await new Promise(res => setTimeout(res, 900 + i * 900));
     }
     return null;
   };
@@ -131,7 +138,7 @@
   BZ.register({
     id: 'gotaku',
     name: 'GoTaku',
-    version: 1,
+    version: 2,
     base: SITE0,
     test: 'naruto',
 
