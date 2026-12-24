@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 7,
+    version: 8,
     base: DEF,
     test: 'naruto',
 
@@ -175,6 +175,17 @@
               if (vu) {
                 const vurl = new URL(vu, url).href; const vp = await ask(vurl); const vb = String((vp && vp.body) || '');
                 log('variant ' + vurl.replace(/^https?:\/\//, '').slice(0, 70) + ' -> ' + (vp ? vp.status : 'no answer') + ', ' + vb.length + ' chars: ' + vb.slice(0, 400).replace(/\r?\n/g, ' | '));
+                try {
+                  const vl = vb.split(/\r?\n/).map(x => x.trim()).filter(Boolean), tags = {}, odd = [];
+                  vl.forEach(x => { if (x.charAt(0) === '#') { const t = x.split(/[:,]/)[0]; tags[t] = (tags[t] || 0) + 1; if (!/^#(EXTM3U|EXT-X-VERSION|EXT-X-TARGETDURATION|EXT-X-MEDIA-SEQUENCE|EXTINF|EXT-X-ENDLIST|EXT-X-PLAYLIST-TYPE)$/.test(t)) odd.push(x); } });
+                  log('variant lines ' + vl.length + ', tags ' + Object.keys(tags).map(k => k.replace('#EXT-X-', '').replace('#', '') + '=' + tags[k]).join(' '));
+                  odd.slice(0, 6).forEach((x, k) => log('odd' + (k + 1) + ': ' + x.slice(0, 150)));
+                  vl.slice(-3).forEach((x, k) => log('tail' + (k + 1) + ': ' + x.replace(/^(https?:\/\/[^\/]+\/[^\/]{0,20})[^ ]*/, '$1~').slice(0, 120)));
+                  const bad = vl.filter(x => /^#EXTINF/.test(x) && !/^#EXTINF:\d+(\.\d+)?,/.test(x));
+                  log('bad EXTINF lines: ' + bad.length + (bad[0] ? ' e.g. ' + bad[0].slice(0, 80) : ''));
+                  const ai = lines.findIndex(x => /^#EXT-X-MEDIA:TYPE=AUDIO/.test(x)); const am = ai >= 0 ? (lines[ai].match(/URI="([^"]+)"/) || [])[1] : '';
+                  if (am) { const ap = await ask(new URL(am, url).href); const ab = String((ap && ap.body) || ''); log('audio playlist -> ' + (ap ? ap.status : 'no answer') + ', ' + ab.length + ' chars, same as variant: ' + (ab === vb) + ', starts ' + ab.slice(0, 60).replace(/\r?\n/g, ' | ')); }
+                } catch (e) { log('scan: ' + e.message); }
                 const sl = vb.split(/\r?\n/).map(x => x.trim()).find(x => x && x.charAt(0) !== '#');
                 if (sl) {
                   const surl = new URL(sl, vurl).href; const sp = await ask(surl, { binary: true, headers: Object.assign({ referer: H.referer, accept: '*/*', range: 'bytes=0-47' }, H.origin ? { origin: H.origin } : {}) });
