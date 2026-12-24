@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 10,
+    version: 11,
     base: DEF,
     test: 'naruto',
 
@@ -165,12 +165,15 @@
                 if (ok) { good = h; break; }
               } catch (e) { log('playlist check: ' + e.message); }
             }
+            let VAR = [];
             /* look inside once: the variant playlist and the first piece of video, so the log shows what the player will meet */
             try {
               const H = good || sets[0], ask = (u, o) => wait(BZ.nat(u, Object.assign({ method: 'GET', headers: Object.assign({ referer: H.referer, accept: '*/*' }, H.origin ? { origin: H.origin } : {}), ua: H.ua }, o || {})), 12000, null);
               const mp = await ask(url); const mb = String((mp && mp.body) || '');
               log('master has ' + mb.length + ' chars'); mb.replace(/URI="([^"]{0,24})[^"]*"/g, 'URI="$1~"').split(/\r?\n/).filter(Boolean).slice(0, 40).forEach((ln, k) => log('m' + (k + 1) + ': ' + ln.slice(0, 150)));
               const lines = mb.split(/\r?\n/).map(x => x.trim());
+              /* one entry per quality: the player gets the video playlist itself, so the separate audio tracks (their playlists are broken) are never opened */
+              lines.forEach((x, k) => { if (/^#EXT-X-STREAM-INF/.test(x)) { const rs = /RESOLUTION=\d+x(\d+)/.exec(x), u2 = lines.slice(k + 1).find(y => y && y.charAt(0) !== '#'); if (rs && u2) { VAR.push({ h: Number(rs[1]), url: new URL(u2, url).href }); } } });
               const vi = lines.findIndex(x => /^#EXT-X-STREAM-INF/.test(x)); const vu = vi >= 0 ? lines.slice(vi + 1).find(x => x && x.charAt(0) !== '#') : '';
               if (vu) {
                 const vurl = new URL(vu, url).href; const vp = await ask(vurl); const vb = String((vp && vp.body) || '');
@@ -195,7 +198,9 @@
               }
             } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
-            out.push({ name: 'Anime World India', url, fix: 1, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
+            const hdr = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
+            if (VAR.length) { VAR.sort((x, y) => y.h - x.h).forEach(v => out.push({ name: 'Anime World India', url: v.url, type: 'hls', quality: v.h + 'p', headers: hdr })); log('playing ' + VAR.length + ' qualities directly'); }
+            else { out.push({ name: 'Anime World India', url, fix: 2, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: hdr }); }
           }
         } catch (e) { log('getVideo: ' + e.message); }
       }
