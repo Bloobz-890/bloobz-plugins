@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 8,
+    version: 9,
     base: DEF,
     test: 'naruto',
 
@@ -202,10 +202,8 @@
                 const U = new URL(url), hd0 = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
                 const px = await BZ.proxy.create({ base: U.origin + '/', headers: hd0, playlist: (path, b64) => {
                   let txt = ''; try { txt = decodeURIComponent(escape(atob(b64))); } catch (e) { return { bodyB64: b64, contentType: 'application/vnd.apple.mpegurl' }; }
-                  if (/#EXT-X-MEDIA:TYPE=AUDIO/.test(txt) && !/DEFAULT=YES/.test(txt)) {
-                    let done = false; const want = /LANGUAGE="hin"/.test(txt) ? /LANGUAGE="hin"/ : /./;
-                    txt = txt.split(/\r?\n/).map(l => { if (!done && /^#EXT-X-MEDIA:TYPE=AUDIO/.test(l) && want.test(l)) { done = true; return l.replace('DEFAULT=NO', 'DEFAULT=YES'); } return l; }).join('\n');
-                  }
+                  /* the separate audio tracks break playback after the first frame: play the video streams alone (their pieces carry the sound) */
+                  txt = txt.split(/\r?\n/).filter(l => !/^#EXT-X-MEDIA:TYPE=AUDIO/.test(l)).map(l => l.replace(/,AUDIO="[^"]*"/, '')).join('\n');
                   return { bodyB64: btoa(unescape(encodeURIComponent(txt))), contentType: 'application/vnd.apple.mpegurl' };
                 } });
                 if (px && px.url) { playUrl = px.url + (U.pathname + U.search).replace(/^\//, ''); log('playing through a cleaned copy of the playlist'); }
