@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 11,
+    version: 12,
     base: DEF,
     test: 'naruto',
 
@@ -199,7 +199,27 @@
             } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
             const hdr = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
-            if (VAR.length) { VAR.sort((x, y) => y.h - x.h).forEach(v => out.push({ name: 'Anime World India', url: v.url, type: 'hls', quality: v.h + 'p', headers: hdr })); log('playing ' + VAR.length + ' qualities directly'); }
+            /* every playlist and video piece goes through the app's local helper: it asks with the right headers and hands the player a clean copy */
+            let routed = null;
+            try {
+              BZ.need('proxy,listmark');
+              const pxs = {};
+              const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: Object.assign({}, hdr, { extra: { Accept: '*/*' } }), playlist: (path, b64) => {
+                let text = ''; try { text = BZ.crypto.str(BZ.crypto.b64d(b64)); } catch (e) { return null; }
+                if (!/^\s*#EXTM3U/.test(text)) { return null; }
+                const from = origin + '/' + path;
+                const outp = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).filter(x => !/^#EXT-X-MEDIA:.*TYPE=AUDIO/.test(x)).map(x => {
+                  if (x.charAt(0) === '#') { return x.replace(/URI="([^"]+)"/, (m0, u) => 'URI="' + routed(u, from, false) + '"').replace(/,AUDIO="[^"]*"/, ''); }
+                  return routed(x, from, /#EXT-X-STREAM-INF/.test(text));
+                }).join('\n');
+                return { bodyB64: BZ.crypto.b64e(BZ.crypto.utf8(outp)), contentType: 'application/vnd.apple.mpegurl' };
+              } }));
+              routed = (ref, from, isList) => { const u = new URL(ref, from), px = proxyFor(u.origin); if (!px || !px.url) { return u.href; } return px.url + (u.pathname + u.search).replace(/^\//, '') + (isList ? (u.search ? '&' : '?') + 'bzl=1' : ''); };
+            } catch (e) { log('helper: ' + e.message); routed = null; }
+            if (VAR.length) {
+              VAR.sort((x, y) => y.h - x.h).forEach(v => out.push({ name: 'Anime World India', url: routed ? routed(v.url, v.url, true) : v.url, type: 'hls', quality: v.h + 'p', headers: hdr }));
+              log('playing ' + VAR.length + ' qualities ' + (routed ? 'through the helper' : 'directly'));
+            }
             else { out.push({ name: 'Anime World India', url, fix: 2, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: hdr }); }
           }
         } catch (e) { log('getVideo: ' + e.message); }
