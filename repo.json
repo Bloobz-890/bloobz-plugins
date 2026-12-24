@@ -217,7 +217,7 @@
    "name": "GoTaku",
    "description": "Anime with sub and dub, many shows and movies",
    "lang": "en",
-   "version": 2,
+   "version": 3,
    "status": "beta",
    "url": "plugins/gotaku.js",
    "category": [

@@ -99,9 +99,10 @@
     const proxies = {};
     /* the token and expiry sit in the path of every cdn address: always use the fresh ones */
     const fresh = u => { try { const p = u.pathname.split('/'); if (p[1] === 'p' && p.length > 4) { p[3] = String(m.exp); p[4] = m.token; u.pathname = p.join('/'); } } catch (e) { /* keep */ } return u; };
-    const routed = (ref, from) => {
+    /* playlist addresses have no .m3u8 ending, so the helper is told which ones are playlists (bzl=1) */
+    const routed = (ref, from, isList) => {
       const u = fresh(new URL(ref, from));
-      return proxyFor(u.origin).url + (u.pathname + u.search).replace(/^\//, '');
+      return proxyFor(u.origin).url + (u.pathname + u.search).replace(/^\//, '') + (isList ? (u.search ? '&' : '?') + 'bzl=1' : '');
     };
     const plKey = u => C().hkdfSha256(m.seed, C().utf8(m.token), C().utf8('pl|v1'), 32);
     const proxyFor = origin => {
@@ -114,9 +115,10 @@
           try { text = C().str(C().gcmDec(raw.slice(12), plKey(), raw.slice(0, 12), [])); } catch (e) { log('playlist not opened: ' + path.slice(0, 40) + ' ' + e.message); return null; }
           if (!/^#EXTM3U/.test(text)) { log('playlist not text: ' + path.slice(0, 40)); return null; }
           const from = origin + '/' + path;
+          const master = /#EXT-X-STREAM-INF/.test(text);
           const out = text.split(/\r?\n/).filter(Boolean).map(l => {
-            if (l.charAt(0) === '#') { return l.replace(/URI="([^"]+)"/, (x, u) => 'URI="' + routed(u, from) + '"'); }
-            return routed(l, from);
+            if (l.charAt(0) === '#') { return l.replace(/URI="([^"]+)"/, (x, u) => 'URI="' + routed(u, from, /^#EXT-X-MEDIA/.test(l)) + '"'); }
+            return routed(l, from, master);
           }).join('\n');
           log('playlist ' + path.replace(/[^/]{14,}/g, s => s.slice(0, 6) + '~').slice(-60) + ': ' + text.length + ' chars, ' + out.split('\n').length + ' lines');
           return { bodyB64: C().b64e(C().utf8(out)), contentType: 'application/vnd.apple.mpegurl' };
@@ -132,13 +134,13 @@
       if (!px || !px.url) { throw new Error('This needs a newer BlooBZ app (local proxy).'); }
       proxies[origin] = px; return px;
     };
-    return routed(m.source, m.source);
+    return routed(m.source, m.source, true);
   };
 
   BZ.register({
     id: 'gotaku',
     name: 'GoTaku',
-    version: 2,
+    version: 3,
     base: SITE0,
     test: 'naruto',
 
@@ -177,7 +179,7 @@
       if (fl.indexOf('s') >= 0) { tracks.push(['hard_sub', 'Hardsub']); }
       if (fl.indexOf('d') >= 0) { tracks.push(['dub', 'Dub']); }
       if (!tracks.length) { tracks.push(['hard_sub', 'Hardsub']); }
-      BZ.need('proxy');
+      BZ.need('proxy,listmark');
       const out = [];
       await Promise.all(tracks.map(async tr => {
         try {
