@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 5,
+    version: 6,
     base: DEF,
     test: 'naruto',
 
@@ -169,7 +169,7 @@
             try {
               const H = good || sets[0], ask = (u, o) => wait(BZ.nat(u, Object.assign({ method: 'GET', headers: Object.assign({ referer: H.referer, accept: '*/*' }, H.origin ? { origin: H.origin } : {}), ua: H.ua }, o || {})), 12000, null);
               const mp = await ask(url); const mb = String((mp && mp.body) || '');
-              log('master (' + mb.length + ' chars, links shortened): ' + mb.replace(/URI="([^"]{0,30})[^"]*"/g, 'URI="$1~"').split(/\r?\n/).map(x => x.length > 200 ? x.slice(0, 40) + '~' : x).join(' | ').slice(0, 2500));
+              log('master has ' + mb.length + ' chars'); mb.replace(/URI="([^"]{0,24})[^"]*"/g, 'URI="$1~"').split(/\r?\n/).filter(Boolean).slice(0, 40).forEach((ln, k) => log('m' + (k + 1) + ': ' + ln.slice(0, 150)));
               const lines = mb.split(/\r?\n/).map(x => x.trim());
               const vi = lines.findIndex(x => /^#EXT-X-STREAM-INF/.test(x)); const vu = vi >= 0 ? lines.slice(vi + 1).find(x => x && x.charAt(0) !== '#') : '';
               if (vu) {
