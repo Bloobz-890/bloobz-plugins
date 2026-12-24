@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 9,
+    version: 10,
     base: DEF,
     test: 'naruto',
 
@@ -195,21 +195,7 @@
               }
             } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
-            /* the playlist marks no audio track as the default, which strict players reject: serve a copy that does (Hindi first) */
-            let playUrl = url;
-            try {
-              if (BZ.proxy && BZ.proxy.create) {
-                const U = new URL(url), hd0 = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
-                const px = await BZ.proxy.create({ base: U.origin + '/', headers: hd0, playlist: (path, b64) => {
-                  let txt = ''; try { txt = decodeURIComponent(escape(atob(b64))); } catch (e) { return { bodyB64: b64, contentType: 'application/vnd.apple.mpegurl' }; }
-                  /* the separate audio tracks break playback after the first frame: play the video streams alone (their pieces carry the sound) */
-                  txt = txt.split(/\r?\n/).filter(l => !/^#EXT-X-MEDIA:TYPE=AUDIO/.test(l)).map(l => l.replace(/,AUDIO="[^"]*"/, '')).join('\n');
-                  return { bodyB64: btoa(unescape(encodeURIComponent(txt))), contentType: 'application/vnd.apple.mpegurl' };
-                } });
-                if (px && px.url) { playUrl = px.url + (U.pathname + U.search).replace(/^\//, ''); log('playing through a cleaned copy of the playlist'); }
-              }
-            } catch (e) { log('proxy: ' + e.message); }
-            out.push({ name: 'Anime World India', url: playUrl, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
+            out.push({ name: 'Anime World India', url, fix: 1, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
           }
         } catch (e) { log('getVideo: ' + e.message); }
       }

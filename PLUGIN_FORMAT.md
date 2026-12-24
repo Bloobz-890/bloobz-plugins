@@ -85,3 +85,7 @@ New sources only need a new file in `plugins/` and a line in `repo.json`; the ap
 
 ## Home rows
 A plugin decides its own Home rows: a short list of (name, list address) pairs, each fetched on its own. Try a few address variants per row, drop a row that comes back empty or identical to an earlier one, then add whatever sections the site's own home page offers. Anikoto does this (`HOME_ROWS`).
+
+## Stream repair (app 6.22)
+- A stream may carry `fix: 1` (repair the playlist: add a missing target duration, mark a default audio track) or `fix: 2` (also drop the separate audio tracks). The app runs the playlist through its local proxy before the player sees it.
+- Without `fix`, the app does this by itself when the player reports a playlist error (3001-3003): first repair, then repair without separate audio tracks, then it moves on to the next source. Working streams are not touched, so nothing gets slower.
