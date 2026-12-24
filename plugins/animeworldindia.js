@@ -74,7 +74,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 6,
+    version: 7,
     base: DEF,
     test: 'naruto',
 
@@ -184,7 +184,23 @@
               }
             } catch (e) { log('inside look: ' + e.message); }
             const hh = good || sets[0];
-            out.push({ name: 'Anime World India', url, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
+            /* the playlist marks no audio track as the default, which strict players reject: serve a copy that does (Hindi first) */
+            let playUrl = url;
+            try {
+              if (BZ.proxy && BZ.proxy.create) {
+                const U = new URL(url), hd0 = Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {});
+                const px = await BZ.proxy.create({ base: U.origin + '/', headers: hd0, playlist: (path, b64) => {
+                  let txt = ''; try { txt = decodeURIComponent(escape(atob(b64))); } catch (e) { return { bodyB64: b64, contentType: 'application/vnd.apple.mpegurl' }; }
+                  if (/#EXT-X-MEDIA:TYPE=AUDIO/.test(txt) && !/DEFAULT=YES/.test(txt)) {
+                    let done = false; const want = /LANGUAGE="hin"/.test(txt) ? /LANGUAGE="hin"/ : /./;
+                    txt = txt.split(/\r?\n/).map(l => { if (!done && /^#EXT-X-MEDIA:TYPE=AUDIO/.test(l) && want.test(l)) { done = true; return l.replace('DEFAULT=NO', 'DEFAULT=YES'); } return l; }).join('\n');
+                  }
+                  return { bodyB64: btoa(unescape(encodeURIComponent(txt))), contentType: 'application/vnd.apple.mpegurl' };
+                } });
+                if (px && px.url) { playUrl = px.url + (U.pathname + U.search).replace(/^\//, ''); log('playing through a cleaned copy of the playlist'); }
+              }
+            } catch (e) { log('proxy: ' + e.message); }
+            out.push({ name: 'Anime World India', url: playUrl, type: /\.mp4(\?|$)/i.test(url) ? 'mp4' : 'hls', quality: 'Auto', headers: Object.assign({ referer: hh.referer, ua: hh.ua }, hh.origin ? { origin: hh.origin } : {}) });
           }
         } catch (e) { log('getVideo: ' + e.message); }
       }
