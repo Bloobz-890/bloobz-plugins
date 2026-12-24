@@ -29,7 +29,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | TheMoviesFlix | v7 | Hindi and English movies and series from the download pages (new, untested) |
 | HiCine | v2 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
 | Movy | v2 | Movies and TV shows with audio in many languages, many servers (new, untested) |
-| Anime World India | v4 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
+| Anime World India | v5 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
 
 ## Featured collections
 
