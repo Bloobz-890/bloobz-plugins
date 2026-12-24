@@ -53,16 +53,35 @@
     return r.body;
   };
 
+  const cardOf = el => {
+    const a = q1(el, 'a[href*="/series/"]') || q1(el, 'a[href*="/movies/"]'); const href = a && a.getAttribute('href');
+    if (!href || /\/(series|movies)\/$/.test(href)) { return null; }
+    const title = tx(q1(el, 'h2')) || tx(q1(el, 'h3')); if (!title) { return null; }
+    return { id: path(href), title, poster: img(q1(el, 'img')), badge: href.indexOf('/movies/') >= 0 ? 'Movie' : '' };
+  };
   const cards = html => {
     const d = BZ.html(html), out = [], seen = {};
-    qa(d, 'li.post, article.post').forEach(el => {
-      const a = q1(el, 'a[href*="/series/"]') || q1(el, 'a[href*="/movies/"]'); const href = a && a.getAttribute('href');
-      if (!href || /\/(series|movies)\/$/.test(href)) { return; }
-      const title = tx(q1(el, 'h2')) || tx(q1(el, 'h3')); if (!title) { return; }
-      const id = path(href); if (seen[id]) { return; } seen[id] = 1;
-      out.push({ id, title, poster: img(q1(el, 'img')), badge: href.indexOf('/movies/') >= 0 ? 'Movie' : '' });
-    });
+    qa(d, 'li.post, article.post').forEach(el => { const c = cardOf(el); if (c && !seen[c.id]) { seen[c.id] = 1; out.push(c); } });
     return out;
+  };
+  /* the home page is made of titled sections: every section becomes one row, in the site's own order */
+  const isCard = el => el.matches && el.matches('li.post, article.post');
+  const insideCard = el => { for (let p = el.parentNode; p && p.nodeType === 1; p = p.parentNode) { if (isCard(p)) { return true; } } return false; };
+  const sections = html => {
+    const d = BZ.html(html), rows = [], byTitle = {}; let cur = null;
+    qa(d, 'h1,h2,h3,h4,.section-title,.widget-title,li.post,article.post').forEach(el => {
+      if (isCard(el)) {
+        const c = cardOf(el); if (!c) { return; }
+        if (!cur) { cur = { title: 'Latest', items: [], seen: {} }; rows.push(cur); }
+        if (!cur.seen[c.id]) { cur.seen[c.id] = 1; cur.items.push(c); }
+        return;
+      }
+      if (insideCard(el)) { return; }
+      const t = tx(el); if (!t || t.length > 50 || /navigation|^search|a to z/i.test(t)) { return; }
+      if (cur && !cur.items.length) { cur.title = t; return; }
+      cur = byTitle[t] || { title: t, items: [], seen: {} }; if (!byTitle[t]) { byTitle[t] = cur; rows.push(cur); }
+    });
+    return rows.filter(r => r.items.length).map(r => ({ title: r.title, items: r.items }));
   };
 
   const epName = u => {
@@ -74,14 +93,20 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 13,
+    version: 14,
     base: DEF,
     test: 'naruto',
 
     async home() {
       const html = await get('/');
-      const rows = [];
-      const latest = cards(html); if (latest.length) { rows.push({ title: 'Latest Series', items: latest }); }
+      const rows = sections(html);
+      if (!rows.length) { const latest = cards(html); if (latest.length) { rows.push({ title: 'Latest Series', items: latest }); } }
+      /* the site's main pages as rows (a page that does not exist is simply left out) */
+      const pages = [['Movies', '/movies/'], ['Series', '/series/'], ['Anime', '/category/anime/'], ['Cartoon', '/category/cartoon/']];
+      const more = await Promise.all(pages.map(async pg => {
+        try { const items = cards(await wait(get(pg[1], { noBrowse: true }), 12000, '')); log('page ' + pg[0] + ': ' + items.length); return items.length >= 4 ? { title: pg[0], items } : null; } catch (e) { log('page ' + pg[0] + ': ' + e.message); return null; }
+      }));
+      more.forEach(r => { if (r) { rows.push(r); } });
       const d = BZ.html(html), fr = [], seen = {};
       qa(d, 'a[href*="/category/franchise/"]').forEach(a => {
         const title = tx(a), href = a.getAttribute('href'); if (!title || !href || seen[href]) { return; } seen[href] = 1;

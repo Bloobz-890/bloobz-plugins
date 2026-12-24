@@ -205,7 +205,7 @@
    "name": "Anime World India",
    "description": "Hindi, Tamil and Telugu anime and cartoons with many audio tracks",
    "lang": "hi",
-   "version": 13,
+   "version": 14,
    "status": "beta",
    "url": "plugins/animeworldindia.js",
    "category": [
