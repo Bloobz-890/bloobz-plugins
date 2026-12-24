@@ -93,7 +93,7 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 14,
+    version: 15,
     base: DEF,
     test: 'naruto',
 
@@ -107,7 +107,22 @@
         try { const items = cards(await wait(get(pg[1], { noBrowse: true }), 12000, '')); log('page ' + pg[0] + ': ' + items.length); return items.length >= 4 ? { title: pg[0], items } : null; } catch (e) { log('page ' + pg[0] + ': ' + e.message); return null; }
       }));
       more.forEach(r => { if (r) { rows.push(r); } });
-      const d = BZ.html(html), fr = [], seen = {};
+      /* the Network and Language tiles open category pages: each tile becomes a row of its own (Network: Netflix, Language: Korean ...) */
+      const d = BZ.html(html), tiles = [], tseen = {};
+      qa(d, 'a[href*="/category/"]').forEach(a => {
+        const href = a.getAttribute('href') || '', m0 = /\/category\/([^/]+)\/([^/]+)\/?$/.exec(href);
+        if (!m0 || m0[1] === 'franchise' || !q1(a, 'img') || tseen[href]) { return; }
+        tseen[href] = 1;
+        const img0 = q1(a, 'img'), nm = (img0 && (img0.getAttribute('alt') || '')) || tx(a) || m0[2].replace(/-/g, ' ');
+        const kind = m0[1].charAt(0).toUpperCase() + m0[1].slice(1);
+        tiles.push({ href: path(href), title: kind + ': ' + String(nm).replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase()) });
+      });
+      const trows = await Promise.all(tiles.slice(0, 10).map(async t => {
+        try { const items = cards(await wait(get(t.href, { noBrowse: true }), 12000, '')); return items.length ? { title: t.title, items } : null; } catch (e) { return null; }
+      }));
+      trows.forEach(r => { if (r) { rows.push(r); } });
+      log('tiles: ' + tiles.length + ', rows made: ' + trows.filter(Boolean).length);
+      const fr = [], seen = {};
       qa(d, 'a[href*="/category/franchise/"]').forEach(a => {
         const title = tx(a), href = a.getAttribute('href'); if (!title || !href || seen[href]) { return; } seen[href] = 1;
         fr.push({ id: path(href), title, poster: img(q1(a, 'img')), badge: '' });
