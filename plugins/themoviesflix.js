@@ -389,13 +389,13 @@
   BZ.register({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 7,
+    version: 8,
     base: FALLBACK[0],
     test: 'avengers',
 
     async home() {
       const got = await Promise.all(ROWS.map(async r => {
-        try { return { title: r[0], items: cards(await page(rowPath(r[1], 1))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; }
+        try { return { title: r[0], items: cards(await page(rowPath(r[1], 1))), next: async n => cards(await page(rowPath(r[1], n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; }
       }));
       const rows = got.filter(r => r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));

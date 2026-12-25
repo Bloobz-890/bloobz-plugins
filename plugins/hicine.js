@@ -62,7 +62,7 @@
   BZ.register({
     id: 'hicine',
     name: 'HiCine',
-    version: 2,
+    version: 3,
     base: APIS[0],
     test: 'avengers',
 
@@ -72,7 +72,7 @@
       try {
         const b = await api('browse?page=1');
         const items = (b.items || []).map(card).filter(Boolean);
-        if (items.length) { rows.push({ title: 'Latest Additions', items }); }
+        if (items.length) { rows.push({ title: 'Latest Additions', items, next: async n => ((await api('browse?page=' + n)).items || []).map(card).filter(Boolean) }); }
       } catch (e) { log('latest: ' + e.message); }
       try {
         const h = await api('home');

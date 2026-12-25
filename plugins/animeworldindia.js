@@ -93,18 +93,19 @@
   BZ.register({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 15,
+    version: 16,
     base: DEF,
     test: 'naruto',
 
     async home() {
+      const pgn = async (p, n) => cards(await wait(get(String(p).replace(/\/?$/, '/') + 'page/' + n + '/', { noBrowse: true }), 12000, ''));
       const html = await get('/');
       const rows = sections(html);
       if (!rows.length) { const latest = cards(html); if (latest.length) { rows.push({ title: 'Latest Series', items: latest }); } }
       /* the site's main pages as rows (a page that does not exist is simply left out) */
       const pages = [['Movies', '/movies/'], ['Series', '/series/'], ['Anime', '/category/anime/'], ['Cartoon', '/category/cartoon/']];
       const more = await Promise.all(pages.map(async pg => {
-        try { const items = cards(await wait(get(pg[1], { noBrowse: true }), 12000, '')); log('page ' + pg[0] + ': ' + items.length); return items.length >= 4 ? { title: pg[0], items } : null; } catch (e) { log('page ' + pg[0] + ': ' + e.message); return null; }
+        try { const items = cards(await wait(get(pg[1], { noBrowse: true }), 12000, '')); log('page ' + pg[0] + ': ' + items.length); return items.length >= 4 ? { title: pg[0], items, next: n => pgn(pg[1], n) } : null; } catch (e) { log('page ' + pg[0] + ': ' + e.message); return null; }
       }));
       more.forEach(r => { if (r) { rows.push(r); } });
       /* the Network and Language tiles open category pages: each tile becomes a row of its own (Network: Netflix, Language: Korean ...) */
@@ -118,7 +119,7 @@
         tiles.push({ href: path(href), title: kind + ': ' + String(nm).replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase()) });
       });
       const trows = await Promise.all(tiles.slice(0, 10).map(async t => {
-        try { const items = cards(await wait(get(t.href, { noBrowse: true }), 12000, '')); return items.length ? { title: t.title, items } : null; } catch (e) { return null; }
+        try { const items = cards(await wait(get(t.href, { noBrowse: true }), 12000, '')); return items.length ? { title: t.title, items, next: n => pgn(t.href, n) } : null; } catch (e) { return null; }
       }));
       trows.forEach(r => { if (r) { rows.push(r); } });
       log('tiles: ' + tiles.length + ', rows made: ' + trows.filter(Boolean).length);

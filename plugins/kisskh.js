@@ -111,7 +111,7 @@ const HLSQ = (() => {
 BZ.register({
   id: 'kisskh',
   name: 'KissKH',
-  version: 9,
+  version: 10,
   base: 'https://kisskh.is',
   test: 'love',
   VIDEO_GUID: '62f176f3bb1b5b8e70e39932ad34a0c7',
@@ -165,7 +165,7 @@ BZ.register({
       try {
         const d = await this.j('/api/DramaList/List?page=1' + q);
         const items = (d.data || []).map(m => this.card(m)).filter(x => x.id && x.title);
-        if (items.length) { rows[i] = { title, items }; }
+        if (items.length) { rows[i] = { title, items, next: async n => ((await this.j('/api/DramaList/List?page=' + n + q)).data || []).map(m => this.card(m)).filter(x => x.id && x.title) }; }
       } catch (e) { BZ.log('KissKH row ' + title + ': ' + e.message); }
     }));
     return { rows: rows.filter(Boolean) };

@@ -65,7 +65,7 @@ const CRY = (() => {
 BZ.register({
   id: 'moviebox',
   name: 'MovieBox',
-  version: 24,
+  version: 25,
   base: 'https://api3.aoneroom.com',
   test: 'avatar',
   HOSTS: ['https://api3.aoneroom.com', 'https://apig.inmoviebox.com', 'https://apii.inmoviebox.com', 'https://api7.aoneroom.com', 'https://api6.aoneroom.com', 'https://api5.aoneroom.com', 'https://api4.aoneroom.com', 'https://api4sg.aoneroom.com'],
@@ -87,7 +87,7 @@ BZ.register({
     this.GENRES.forEach(g => { o.push([g + ' (Movies)', 1, 'genre', g]); o.push([g + ' (Series)', 2, 'genre', g]); });
     return o;
   },
-  async browse(ch, key, val, pages) {
+  async browse(ch, key, val, pages, start) {
     const one = async pg => {
       const body = { page: pg, perPage: 18, channelId: ch, classify: 'All', country: 'All', genre: 'All', sort: 'ForYou', year: 'All' };
       body[key] = val;
@@ -95,7 +95,7 @@ BZ.register({
       return this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
     };
     const out = [], seen = {};
-    const all = await Promise.all(Array.from({ length: pages || 1 }, (_, i) => one(i + 1).catch(e => { BZ.log('MovieBox page ' + (i + 1) + ': ' + e.message); return []; })));
+    const all = await Promise.all(Array.from({ length: pages || 1 }, (_, i) => one(i + (start || 1)).catch(e => { BZ.log('MovieBox page ' + (i + 1) + ': ' + e.message); return []; })));
     all.forEach(l => l.forEach(x => { if (!seen[x.id]) { seen[x.id] = 1; out.push(x); } }));
     return out;
   },
@@ -280,11 +280,11 @@ BZ.register({
       try {
         const d = await this.call('GET', '/wefeed-mobile-bff/tab/ranking-list?tabId=' + tab + '&categoryType=' + cat + '&page=1&perPage=40&restrictKid=false');
         const items = this.subjects(d).map(s => this.card(s)).filter(x => x.id && x.title);
-        if (items.length) { rows[i + 1] = { title, items, featured: tab === 5 }; }
+        if (items.length) { rows[i + 1] = { title, items, featured: tab === 5, next: async n => { const dd = await this.call('GET', '/wefeed-mobile-bff/tab/ranking-list?tabId=' + tab + '&categoryType=' + cat + '&page=' + n + '&perPage=40&restrictKid=false'); return this.subjects(dd).map(s => this.card(s)).filter(x => x.id && x.title); } }; }
       } catch (e) { BZ.log('MovieBox row ' + title + ': ' + e.message); }
     }));
     await Promise.all(xs.filter(x => off.indexOf(x[0]) < 0).map(async (x, k) => {
-      try { const items = await this.browse(x[1], x[2], x[3]); if (items.length) { rows[100 + k] = { title: x[0], items }; } else { BZ.log('MovieBox ' + x[0] + ': empty'); } }
+      try { const items = await this.browse(x[1], x[2], x[3]); if (items.length) { rows[100 + k] = { title: x[0], items, next: n => this.browse(x[1], x[2], x[3], 1, (x[3] || 1) + n - 1) }; } else { BZ.log('MovieBox ' + x[0] + ': empty'); } }
       catch (e) { BZ.log('MovieBox ' + x[0] + ': ' + e.message); }
     }));
     /* one Anime collection, first in Featured: the Animation genre (movies and series), recent first, adult titles left out */

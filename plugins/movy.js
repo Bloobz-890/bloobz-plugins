@@ -166,13 +166,13 @@
   BZ.register({
     id: 'movy',
     name: 'Movy',
-    version: 2,
+    version: 3,
     base: 'https://www.racz.to',
     test: 'avengers',
 
     async home() {
       const got = await Promise.all(ROWS.map(async r => {
-        try { const d = await tmdbPage(r[1], 1); return { title: r[0], items: (d.results || []).map(x => card(x, r[2])).filter(Boolean) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; }
+        try { const d = await tmdbPage(r[1], 1); return { title: r[0], items: (d.results || []).map(x => card(x, r[2])).filter(Boolean), next: async n => ((await tmdbPage(r[1], n)).results || []).map(x => card(x, r[2])).filter(Boolean) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; }
       }));
       const rows = got.filter(r => r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));

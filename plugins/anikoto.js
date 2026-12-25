@@ -360,7 +360,7 @@ const HLSQ = (() => {
         if (it.length < 4) { continue; }
         if (plain && sigOf(it) === plain) { BZ.log('Anikoto row ' + name + ': ' + all[i] + ' ignores the sort, skipped'); continue; }
         BZ.log('Anikoto row ' + name + ': ' + all[i] + ' (' + it.length + ')');
-        return { title: name, items: it };
+        return { title: name, items: it, next: async n => { const rr = await BZ.get(u + (u.indexOf('?') < 0 ? '?' : '&') + 'page=' + n, { referer: B + '/' }); return rr.status === 200 ? parseList(rr.body) : []; } };
       } catch (e) { BZ.log('Anikoto row ' + name + ' ' + all[i] + ': ' + (e && e.message)); }
     }
     return null;
@@ -416,13 +416,13 @@ const HLSQ = (() => {
       if (!r) { return; }
       const k = sigOf(r.items);
       if (sig[k]) { return; }
-      sig[k] = 1; rows.push({ title: w[0], items: r.items });
+      sig[k] = 1; rows.push({ title: w[0], items: r.items, next: r.next });
     });
     if (!rows.length) { pool.forEach(r => { const k = sigOf(r.items); if (r.items.length && !sig[k]) { sig[k] = 1; rows.push(r); } }); }
     BZ.log('Anikoto home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
     if (!rows.length) { throw new Error('home page not understood'); }
     const seen = {};
-    return { rows: rows.map(x => ({ title: x.title, items: x.items.filter(i => { const k = x.title + i.id; return !seen[k] && (seen[k] = 1); }).slice(0, 18) })).filter(x => x.items.length).slice(0, 10) };
+    return { rows: rows.map(x => ({ title: x.title, next: x.next, items: x.items.filter(i => { const k = x.title + i.id; return !seen[k] && (seen[k] = 1); }).slice(0, 30) })).filter(x => x.items.length).slice(0, 10) };
   }
 
   async function phoneSearch(q) {
@@ -457,7 +457,7 @@ const HLSQ = (() => {
   BZ.register({
     id: 'anikoto',
     name: 'Anikoto',
-    version: 16,
+    version: 18,
     base: B,
     test: 'one piece',
 

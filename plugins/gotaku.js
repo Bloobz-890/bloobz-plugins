@@ -140,14 +140,14 @@
   BZ.register({
     id: 'gotaku',
     name: 'GoTaku',
-    version: 3,
+    version: 4,
     base: SITE0,
     test: 'naruto',
 
     async home() {
       await site();
       const defs = [['Trending Today', { sort: 'trending_day' }], ['Trending This Week', { sort: 'trending_week' }], ['Recently Updated', { sort: 'latest' }], ['Latest Sub', { sort: 'latest', track: 'sub' }], ['Latest Dub', { sort: 'latest', track: 'dub' }], ['Anime Movies', { sort: 'latest', type: 'MOVIE' }], ['ONA', { sort: 'latest', type: 'ONA' }]];
-      const res = await Promise.all(defs.map(async d => { try { return { title: d[0], items: await titles(Object.assign({ limit: '28', page: '1' }, d[1])) }; } catch (e) { log(d[0] + ': ' + e.message); return null; } }));
+      const res = await Promise.all(defs.map(async d => { try { return { title: d[0], items: await titles(Object.assign({ limit: '28', page: '1' }, d[1])), next: n => titles(Object.assign({ limit: '28', page: String(n) }, d[1])) }; } catch (e) { log(d[0] + ': ' + e.message); return null; } }));
       const rows = res.filter(r => r && r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       if (!rows.length) { throw new Error('GoTaku returned no rows.'); }

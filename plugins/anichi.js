@@ -596,7 +596,7 @@ const EX = {
 BZ.register({
   id: 'anichi',
   name: 'Anichi',
-  version: 10,
+  version: 12,
   base: 'https://allmanga.to',
   test: 'one piece',
 
@@ -630,12 +630,12 @@ BZ.register({
   async home() {
     const rows = [];
     const ROWS = [
-      ['Latest', { search: {}, limit: 26, page: 1, translationType: 'sub', countryOrigin: 'ALL' }],
-      ['Donghua', { search: {}, limit: 26, page: 1, translationType: 'sub', countryOrigin: 'CN' }],
-      ['Movies', { search: { types: ['Movie'] }, limit: 26, page: 1, translationType: 'sub', countryOrigin: 'ALL' }]
+      ['Latest', { search: {}, limit: 30, page: 1, translationType: 'sub', countryOrigin: 'ALL' }],
+      ['Donghua', { search: {}, limit: 30, page: 1, translationType: 'sub', countryOrigin: 'CN' }],
+      ['Movies', { search: { types: ['Movie'] }, limit: 30, page: 1, translationType: 'sub', countryOrigin: 'ALL' }]
     ];
     for (const [title, v] of ROWS) {
-      try { const items = await this.shows(v, this.H.LIST, 'row ' + title); if (items.length) { rows.push({ title, items, more: JSON.stringify(v) }); } }
+      try { const items = await this.shows(v, this.H.LIST, 'row ' + title); if (items.length) { rows.push({ title, items, more: JSON.stringify(v), next: n => this.more(JSON.stringify(v), n) }); } }
       catch (e) { BZ.log('Anichi row ' + title + ': ' + e.message); }
     }
     return { rows };

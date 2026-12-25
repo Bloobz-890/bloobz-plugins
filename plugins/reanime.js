@@ -53,7 +53,7 @@
   BZ.register({
     id: 'reanime',
     name: 'ReAnime',
-    version: 21,
+    version: 22,
     base: BASE,
 
     async api(path, extra) {
@@ -134,7 +134,7 @@
           const rows = [];
           [['latest_aired', 'Latest Episodes'], ['new_on_site', 'New on Site'], ['trending', 'Trending'], ['upcoming', 'Upcoming']].forEach(section => {
             const items = this.fromArray(j[section[0]]);
-            if (items.length) { rows.push({ title: section[1], items }); }
+            if (items.length) { rows.push({ title: section[1], items, next: async k => this.fromArray((await json(await this.api('/api/v1/home?limit=20&page=' + k)) || {})[section[0]]) }); }
           });
           if (rows.length) { return { rows }; }
         }

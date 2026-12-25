@@ -595,7 +595,7 @@ const EX = {
 BZ.register({
   id: 'hianime',
   name: 'HiAnime',
-  version: 4,
+  version: 7,
   base: 'https://hianime.at',
   test: 'one piece',
 
@@ -628,7 +628,7 @@ BZ.register({
     const ROWS = [['Latest episodes', '/recently-updated'], ['Trending', '/most-popular'], ['Top rated', '/most-favorite'], ['Ongoing', '/top-airing'], ['New on HiAnime', '/new-anime'], ['Completed', '/latest-completed']];
     const rows = [];
     for (const [title, path] of ROWS) {
-      try { const items = await this.list(path); if (items.length) { rows.push({ title, items: items.slice(0, 24), more: path }); } else { BZ.log('HiAnime row ' + title + ': nothing found at ' + path); } }
+      try { const items = await this.list(path); if (items.length) { rows.push({ title, items: items.slice(0, 30), more: path, next: n => this.more(path, n) }); } else { BZ.log('HiAnime row ' + title + ': nothing found at ' + path); } }
       catch (e) { BZ.log('HiAnime row ' + title + ': ' + e.message); }
     }
     BZ.log('HiAnime home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));

@@ -595,7 +595,7 @@ const EX = {
 BZ.register({
   id: 'donghuastream',
   name: 'Donghua Stream',
-  version: 4,
+  version: 7,
   base: 'https://donghuastream.org',
   test: 'martial universe',
 
@@ -687,7 +687,7 @@ BZ.register({
       ['Completed', '/anime/?status=completed&type=&order=update']
     ];
     const got = await Promise.all(LISTS.map(async x => {
-      try { const it = this.cards(await this.get(x[1]), x[0]); return it.length >= 4 ? { title: x[0], items: it } : null; }
+      try { const it = this.cards(await this.get(x[1]), x[0]); return it.length >= 4 ? { title: x[0], items: it, next: async n => this.cards(await this.get(x[1].replace('/anime/?', '/anime/?page=' + n + '&')), x[0]) } : null; }
       catch (e) { BZ.log('row ' + x[0] + ': ' + e.message); return null; }
     }));
     const pool = site.concat(got.filter(Boolean));
@@ -704,7 +704,7 @@ BZ.register({
     WANT.forEach(w => {
       const r = w[1](); if (!r) { return; }
       const k = sigOf(r.items); if (sig[k]) { return; }
-      sig[k] = 1; rows.push({ title: w[0], items: r.items });
+      sig[k] = 1; rows.push({ title: w[0], items: r.items, next: r.next });
     });
     if (!rows.length) { pool.forEach(r => { const k = sigOf(r.items); if (r.items.length && !sig[k]) { sig[k] = 1; rows.push(r); } }); }
     BZ.log('Donghua Stream home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
