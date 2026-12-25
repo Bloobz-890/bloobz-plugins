@@ -257,7 +257,7 @@ const DL = (() => {
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
-  const FALLBACK = ['https://moviesdrive.forum'];
+  const FALLBACK = ['https://new7.moviesdrive.cyou', 'https://new5.moviesdrive.cyou', 'https://new4.moviesdrive.cyou', 'https://new1.moviesdrive.cyou', 'https://new5.moviesdrive.christmas', 'https://moviesdrive.forum'];
   const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const SEP = '@@';
   const cleanTitle = s => String(s || '').replace(/^\s*Download\s+/i, '').replace(/\s+/g, ' ').trim();
@@ -293,14 +293,20 @@ const DL = (() => {
 
   const ROWS = [['Latest', '/page/'], ['Prime Video', '/category/amzn-prime-video/page/'], ['Netflix', '/category/netflix/page/'], ['Hotstar', '/category/hotstar/page/'], ['Anime', '/category/anime/page/'], ['K-Drama', '/category/k-drama/page/']];
   const cards = html => {
-    const d = BZ.html(html), out = [], seen = {};
-    qa(d, '#moviesGridMain > a').forEach(a => {
-      const href = a.getAttribute('href') || '', title = cleanTitle(tx(q1(a, 'p')));
+    const d = BZ.html(html), out = [], seen = {}, org = ACTIVE || FALLBACK[0];
+    let list = qa(d, '#moviesGridMain > a');
+    if (!list.length) {
+      /* the page layout changed: any link that holds a picture and leads to a title page */
+      list = qa(d, 'a[href]').filter(a => { if (!q1(a, 'img')) { return false; } try { const u = new URL(a.getAttribute('href'), org); return u.origin === origin(org) && u.pathname.length > 3 && !/^\/(page|category|tag|genre|search|wp-|\?)/.test(u.pathname); } catch (e) { return false; } });
+    }
+    list.forEach(a => {
+      const href = a.getAttribute('href') || '', im = q1(a, 'img');
+      const title = cleanTitle(tx(q1(a, 'p')) || tx(q1(a, 'h1, h2, h3, h4, h5')) || (im && im.getAttribute('alt')) || a.getAttribute('title') || '');
       if (!href || !title || seen[href]) { return; } seen[href] = 1;
-      const im = q1(a, 'img');
-      let id; try { const u = new URL(href, ACTIVE || FALLBACK[0]); id = u.pathname + u.search; } catch (e) { return; }
-      out.push({ id, title, poster: im ? absU(im.getAttribute('src') || im.getAttribute('data-src') || '', ACTIVE || FALLBACK[0]) : '', badge: '' });
+      let id; try { const u = new URL(href, org); id = u.pathname + u.search; } catch (e) { return; }
+      out.push({ id, title, poster: im ? absU(im.getAttribute('src') || im.getAttribute('data-src') || '', org) : '', badge: '' });
     });
+    if (!out.length) { log('no cards found; page has ' + qa(d, 'a[href]').length + ' links, starts: ' + String(html).slice(0, 160).replace(/\s+/g, ' ')); }
     return out;
   };
   const row = async (p, n) => cards(await page(p + n));
@@ -329,7 +335,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesdrive',
     name: 'MoviesDrive',
-    version: 1,
+    version: 2,
     base: FALLBACK[0],
     test: 'avengers',
 
@@ -347,7 +353,8 @@ const DL = (() => {
       const d = await domain();
       const r = await fetchText(d + '/search.php?q=' + encodeURIComponent(qy) + '&page=' + (Number(pg) || 1), d + '/');
       let j = null; try { j = JSON.parse(r.body); } catch (e) { log('search answer is not JSON (' + r.status + ')'); }
-      const list = ((j && j.hits) || []).map(h => h.document).filter(x => x && x.permalink && x.post_title).map(x => ({ id: x.permalink.replace(/^https?:\/\/[^/]+/, ''), title: cleanTitle(x.post_title), poster: x.post_thumbnail || '', badge: '' }));
+      let list = ((j && j.hits) || []).map(h => h.document).filter(x => x && x.permalink && x.post_title).map(x => ({ id: x.permalink.replace(/^https?:\/\/[^/]+/, ''), title: cleanTitle(x.post_title), poster: x.post_thumbnail || '', badge: '' }));
+      if (!list.length && !j) { try { list = cards(await page((Number(pg) > 1 ? '/page/' + Number(pg) + '/' : '/') + '?s=' + encodeURIComponent(qy))); } catch (e) { log('search page: ' + e.message); } }
       log('search "' + qy + '": ' + list.length + ' results');
       return list;
     },

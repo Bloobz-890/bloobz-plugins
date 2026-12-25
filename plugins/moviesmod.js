@@ -257,7 +257,7 @@ const DL = (() => {
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
-  const FALLBACK = ['https://moviesmod.blue'];
+  const FALLBACK = ['https://moviesmod.blue', 'https://moviesmod.pro', 'https://moviesmod.zip', 'https://moviesmod.co', 'https://moviesmod.band', 'https://moviesmod.cash', 'https://moviesmod.free', 'https://moviesmod.mobi', 'https://moviesmod.dev', 'https://moviesmod.one', 'https://moviesmod.shop'];
   const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const SEP = '@@';
   const cleanTitle = s => String(s || '').replace(/^\s*Download\s+/i, '').replace(/\s+/g, ' ').trim();
@@ -311,7 +311,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesmod',
     name: 'Moviesmod',
-    version: 1,
+    version: 2,
     base: FALLBACK[0],
     test: 'avengers',
 
