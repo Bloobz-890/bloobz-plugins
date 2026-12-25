@@ -235,6 +235,30 @@
    "category": [
     "anime"
    ]
+  },
+  {
+   "id": "moviesdrive",
+   "name": "MoviesDrive",
+   "description": "Hindi dubbed, dual audio and English movies and series in many qualities",
+   "lang": "hi",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/moviesdrive.js",
+   "category": [
+    "movies"
+   ]
+  },
+  {
+   "id": "moviesmod",
+   "name": "Moviesmod",
+   "description": "English and Hindi dubbed movies, web series and animated series",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/moviesmod.js",
+   "category": [
+    "movies"
+   ]
   }
  ]
 }

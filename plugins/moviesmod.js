@@ -1,0 +1,401 @@
+/* Moviesmod plugin for BlooBZ (English and Hindi dubbed movies, web series and animated series).
+   BlooBZ.
+   Not tested against the live site yet: the test log shows every step, send it back if something fails. */
+(() => {
+  /*DL-START*/
+/* File-host helper shared by the movie plugins: opens HubCloud, GDFlix and Driveleech style download pages and gives back direct file links.
+   Every helper returns [{ server, url, file, size, q, headers }]. Nothing here throws; a step that fails is logged and skipped. */
+const DL = (() => {
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const log = m => { try { BZ.log(String(m)); } catch (e) { /* ignore */ } };
+  const wait = (p, ms, dflt) => Promise.race([p, new Promise(res => setTimeout(() => res(dflt), ms))]);
+  const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
+  const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
+  const qa = (d, s) => { try { return [].slice.call(d.querySelectorAll(s)); } catch (e) { return []; } };
+  const origin = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
+  const hostOf = u => { try { return new URL(u).host.toLowerCase(); } catch (e) { return ''; } };
+  const absU = (l, base) => { l = String(l || '').trim(); if (!l) { return ''; } if (/^https?:/i.test(l)) { return l; } try { return new URL(l, base).href; } catch (e) { return ''; } };
+  const hdr = (r, k) => {
+    const h = (r && r.headers) || {}; k = k.toLowerCase();
+    for (const n in h) { if (n.toLowerCase() === k) { const v = h[n]; return String(Array.isArray(v) ? v[0] : v || '').trim(); } }
+    return '';
+  };
+  const hdrAll = (r, k) => {
+    const h = (r && r.headers) || {}; k = k.toLowerCase(); const out = [];
+    for (const n in h) { if (n.toLowerCase() === k) { [].concat(h[n]).forEach(v => out.push(String(v))); } }
+    return out;
+  };
+  const quality = s => {
+    s = String(s || ''); const m = s.match(/(\d{3,4})\s*[pP]/); if (m) { return Number(m[1]); }
+    const l = s.toLowerCase(); return l.indexOf('8k') >= 0 ? 4320 : l.indexOf('4k') >= 0 ? 2160 : l.indexOf('2k') >= 0 ? 1440 : 0;
+  };
+  const BH = ref => ({
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9',
+    'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': ref ? 'same-origin' : 'none', 'Sec-Fetch-User': '?1', 'Upgrade-Insecure-Requests': '1'
+  });
+  const blocked = t => /challenge-platform|Just a moment/i.test(t);
+
+  /* one page: from the phone first (a site may block servers), then through the BlooBZ server */
+  const fetchText = async (url, ref, extra) => {
+    extra = extra || {};
+    const rf = ref || '';
+    let first = null;
+    if (typeof BZ.nat === 'function') {
+      try {
+        const r = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: rf || origin(url) + '/' }, BH(rf), extra.headers || {}), ua: UA }), 15000, null);
+        if (r && r.status) {
+          first = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'phone' };
+          if (r.status < 400 || r.status === 404) { return first; }
+        }
+      } catch (e) { /* fall back */ }
+    }
+    const hh = extra.headers || {}, ck = hh.cookie || hh.Cookie || '';
+    const r = await wait(BZ.get(url, { referer: rf || origin(url) + '/', ua: UA, cookie: ck || undefined }), 25000, { status: 0, body: '' });
+    const sv = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'server' };
+    if (first && !(sv.status >= 200 && sv.status < 300)) { return first; }
+    return sv;
+  };
+  /* any request from the phone (form posts, redirects kept by hand) */
+  const natReq = async (url, o) => {
+    o = o || {};
+    try {
+      const r = await wait(BZ.nat(url, { method: o.method || 'GET', headers: Object.assign({}, o.headers || {}), body: o.body, redirect: o.redirect, ua: UA }), 20000, null);
+      return r ? { status: r.status || 0, body: String(r.body || ''), headers: r.headers || {}, url } : { status: 0, body: '', headers: {}, url };
+    } catch (e) { return { status: 0, body: '', headers: {}, url }; }
+  };
+  const form = o => Object.keys(o).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(o[k])).join('&');
+  const locOf = async (url, ref, extra) => {
+    const r = await natReq(url, { redirect: 'manual', headers: Object.assign({ referer: ref || '' }, extra || {}) });
+    return { r, loc: hdr(r, 'location') };
+  };
+  /* follow redirects by hand, give back the last address */
+  const finalOf = async (url, ref, hops) => {
+    let cur = url;
+    for (let i = 0; i < (hops || 6); i++) {
+      const { loc } = await locOf(cur, ref);
+      if (!loc) { return cur; }
+      cur = absU(loc, cur); if (!cur) { return null; }
+    }
+    return cur;
+  };
+  const doc = async (url, ref) => { const r = await fetchText(url, ref); if (r.status < 200 || r.status >= 300 || blocked(r.body)) { log('page ' + hostOf(url) + ' -> ' + r.status + (blocked(r.body) ? ' (protection page)' : '')); return null; } return { d: BZ.html(r.body), body: r.body, status: r.status }; };
+  const pixel = (html, btn) => {
+    const pxl = (String(html).match(/var\s+pxl\s*=\s*["']([^"']+)["']/) || [])[1];
+    const link = pxl && /^https?:/.test(pxl) ? pxl : btn;
+    if (!/^https?:/.test(link || '')) { return ''; }
+    return /download/i.test(link) ? link : origin(link) + '/api/file/' + link.split('/').pop().split('?')[0] + '?download';
+  };
+
+  /* ---- HubCloud ---- */
+  const hubcloud = async url => {
+    const out = [];
+    try {
+      const base = origin(url);
+      const r = await fetchText(url, null);
+      let link = '';
+      if (/\/video\//.test(url)) { const a = q1(BZ.html(r.body), 'div.vd > center > a'); link = a ? (a.getAttribute('href') || '') : ''; }
+      else { link = (r.body.match(/var url = '([^']*)'/) || [])[1] || ''; }
+      if (!link) { log('hubcloud: no next link (' + r.status + ')'); return out; }
+      if (!/^https:\/\//.test(link)) { link = base + link; }
+      const p = await doc(link, url); if (!p) { return out; }
+      const header = tx(q1(p.d, 'div.card-header')), size = tx(q1(p.d, 'i#size')), q = quality(header);
+      const add = (u, server) => { if (/^https?:/.test(u || '')) { out.push({ server: 'HubCloud' + server, url: u, file: header, size, q }); } };
+      for (const a of qa(p.d, 'h2 a.btn')) {
+        const l = a.getAttribute('href') || '', t = tx(a);
+        try {
+          if (/FSL Server/.test(t)) { add(l, ' FSL'); }
+          else if (/FSLv2/.test(t)) { add(l, ' FSLv2'); }
+          else if (/Mega Server/.test(t)) { add(l, ' Mega'); }
+          else if (/Download File/.test(t)) { add(l, ''); }
+          else if (/BuzzServer/.test(t)) {
+            const x = await natReq(l + '/download', { redirect: 'manual', headers: { referer: l } });
+            const d = hdr(x, 'hx-redirect'); if (d) { add(/^https?:/.test(d) ? d : origin(l) + d, ' Buzz'); }
+          }
+          else if (/pixeldra/.test(l)) { add(pixel(p.body, l), ' Pixeldrain'); }
+          else if (/Server : 10Gbps/.test(t)) {
+            let f = await finalOf(l, ''); if (f && f.indexOf('link=') >= 0) { f = f.split('link=')[1]; }
+            add(f, ' 10Gbps');
+          }
+        } catch (e) { log('hubcloud button: ' + e.message); }
+      }
+    } catch (e) { log('hubcloud: ' + e.message); }
+    return out;
+  };
+
+  /* ---- GDFlix ---- */
+  const gdflix = async url => {
+    const out = [];
+    try {
+      const base = origin(url);
+      const p = await doc(url, null); if (!p) { return out; }
+      const li = key => { const e = qa(p.d, 'ul > li.list-group-item').filter(x => tx(x).indexOf(key) >= 0)[0]; return e ? tx(e).replace(new RegExp('^.*?' + key + '\\s*:\\s*'), '') : ''; };
+      const file = li('Name'), size = li('Size'), q = quality(file);
+      const add = (u, server) => { if (/^https?:/.test(u || '')) { out.push({ server: 'GDFlix' + server, url: u, file, size, q }); } };
+      for (const a of qa(p.d, 'div.text-center a')) {
+        const t = tx(a), l = absU(a.getAttribute('href') || '', base);
+        try {
+          if (/FSL V2/.test(t)) { add(l, ' FSLv2'); }
+          else if (/DIRECT DL|DIRECT SERVER/.test(t)) { add(l, ' Direct'); }
+          else if (/CLOUD DOWNLOAD \[R2\]/.test(t)) { add(l, ' Cloud'); }
+          else if (/FAST CLOUD/.test(t)) {
+            const q2 = await doc(l, url); const x = q2 && q1(q2.d, 'div.card-body a'); if (x) { add(absU(x.getAttribute('href'), l), ' Fast Cloud'); }
+          }
+          else if (/pixeldra/.test(l)) { add(pixel('', l), ' Pixeldrain'); }
+          else if (/Instant DL/.test(t)) { const { loc } = await locOf(l, url); const u = (loc || '').split('url=')[1]; if (u) { add(decodeURIComponent(u), ' Instant'); } }
+        } catch (e) { log('gdflix button: ' + e.message); }
+      }
+      /* backup links */
+      try {
+        const wf = url.replace('file', 'wfile'); let n = 0;
+        for (const t of ['1', '2']) {
+          const q2 = await doc(wf + '?type=' + t, url); if (!q2) { continue; }
+          for (const a of qa(q2.d, 'a.btn-success')) { if (n++ >= 3) { break; } const f = await finalOf(a.getAttribute('href') || '', ''); add(f, ' CF'); }
+        }
+      } catch (e) { /* optional */ }
+    } catch (e) { log('gdflix: ' + e.message); }
+    return out;
+  };
+
+  /* ---- Driveleech / Driveseed ---- */
+  const resumeBot = async url => {
+    const r = await natReq(url, {});
+    const ck = hdrAll(r, 'set-cookie').map(s => s.split(';')[0]).filter(s => /PHPSESSID/.test(s))[0] || '';
+    const token = (r.body.match(/formData\.append\('token', '([a-f0-9]+)'\)/) || [])[1];
+    const path = (r.body.match(/fetch\('\/download\?id=([a-zA-Z0-9/+]+)'/) || [])[1];
+    if (!token || !path) { return ''; }
+    const base = url.split('/download')[0];
+    const x = await natReq(base + '/download?id=' + path, { method: 'POST', body: form({ token }), headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: '*/*', Origin: base, 'Sec-Fetch-Site': 'same-origin', referer: url, cookie: ck } });
+    try { return JSON.parse(x.body).url || ''; } catch (e) { return ''; }
+  };
+  const driveleech = async url => {
+    const out = [];
+    try {
+      const base = origin(url);
+      let p;
+      if (/r\?key=/.test(url)) {
+        const r = await fetchText(url, null);
+        const t = (r.body.match(/replace\("([^"]+)"\)/) || [])[1] || '';
+        p = await doc(base + t, url);
+      } else { p = await doc(url, null); }
+      if (!p) { return out; }
+      const li = key => { const e = qa(p.d, 'ul > li.list-group-item').filter(x => tx(x).indexOf(key) >= 0)[0]; return e ? tx(e).replace(new RegExp('^.*?' + key + '\\s*:\\s*'), '') : ''; };
+      const file = li('Name'), size = li('Size'), q = quality(file);
+      const add = (u, server) => { if (/^https?:/.test(u || '')) { out.push({ server: 'Driveleech' + server, url: u, file, size, q }); } };
+      for (const a of qa(p.d, 'div.text-center > a')) {
+        const t = tx(a), h = a.getAttribute('href') || '';
+        try {
+          if (/Cloud Download/.test(t)) { add(h, ' Cloud'); }
+          else if (/Instant Download/.test(t)) { const { loc } = await locOf(h, url); const u = (loc || '').split('?url=')[1]; if (u) { add(decodeURIComponent(u), ' Instant'); } }
+          else if (/Resume Worker Bot/.test(t)) { add(await resumeBot(h), ' ResumeBot'); }
+          else if (/Direct Links/.test(t)) {
+            let n = 0;
+            for (const ty of ['1', '2']) { const q2 = await doc(base + h + '?type=' + ty, url); if (q2) { qa(q2.d, 'a.btn-success').forEach(x => { if (n++ < 3) { add(x.getAttribute('href'), ' CF'); } }); } }
+          }
+          else if (/Resume Cloud/.test(t)) { const q2 = await doc(base + h, url); const x = q2 && q1(q2.d, 'a.btn-success'); if (x) { add(x.getAttribute('href'), ' ResumeCloud'); } }
+        } catch (e) { log('driveleech button: ' + e.message); }
+      }
+    } catch (e) { log('driveleech: ' + e.message); }
+    return out;
+  };
+
+  /* the "unblocked" gate: three small forms, then the file page address */
+  const bypass = async url => {
+    try {
+      const host = origin(url);
+      const f = d => { const fm = q1(d, 'form#landing'); const data = {}; if (fm) { qa(fm, 'input').forEach(i => { const n = i.getAttribute('name'); if (n) { data[n] = i.getAttribute('value') || ''; } }); } return { action: fm ? (fm.getAttribute('action') || '') : '', data }; };
+      let r = await fetchText(url, null), s = f(BZ.html(r.body));
+      for (let i = 0; i < 2; i++) {
+        if (!s.action) { log('bypass: no form at step ' + (i + 1)); return null; }
+        r = await natReq(s.action, { method: 'POST', body: form(s.data), headers: { 'Content-Type': 'application/x-www-form-urlencoded', referer: host + '/' } });
+        const next = f(BZ.html(r.body));
+        if (i === 1) { s = { action: next.action, data: s.data, body: r.body }; } else { s = next; }
+      }
+      const tok = (s.body.match(/\?go=([^"']+)["']/) || [])[1];
+      if (!tok) { log('bypass: no go token'); return null; }
+      const g = await fetchText(host + '/?go=' + tok, null, { headers: { cookie: tok + '=' + (s.data._wp_http2 || '') } });
+      const dest = (g.body.match(/http-equiv=["']refresh["'][^>]*content=["'][^"']*url=([^"']+)["']/i) || [])[1];
+      if (!dest) { log('bypass: no redirect page'); return null; }
+      const t = await fetchText(dest, null);
+      const path = (t.body.match(/replace\("([^"]+)"\)/) || [])[1];
+      if (!path || path === '/404') { return null; }
+      return absU(path, origin(dest));
+    } catch (e) { log('bypass: ' + e.message); return null; }
+  };
+
+  const supports = h => /hubcloud|vcloud|hubcdn|gdflix|gdlink|driveseed|driveleech/i.test(h);
+  const resolve = async url => {
+    const h = hostOf(url);
+    if (/hubcloud|vcloud|hubcdn/.test(h)) { return hubcloud(url); }
+    if (/gdflix|gdlink/.test(h)) { return gdflix(url); }
+    if (/driveseed|driveleech/.test(h)) { return driveleech(url); }
+    return [];
+  };
+
+  /* ask each file for its first bytes: a link that answers with an error or a web page is dropped before it reaches the player */
+  const probe = async list => {
+    const live = [];
+    await Promise.all(list.map(async st => {
+      let code = 0, ct = '';
+      try {
+        const r = await wait(BZ.nat(st.url, { method: 'GET', headers: Object.assign({ range: 'bytes=0-1023' }, st.headers && st.headers.referer ? { referer: st.headers.referer } : {}), ua: UA }), 9000, null);
+        if (r) { code = r.status; ct = hdr(r, 'content-type'); }
+      } catch (e) { /* unknown */ }
+      const ok = (code === 200 || code === 206) && !/text\/html|application\/json/i.test(ct);
+      log('  check ' + st.name.slice(0, 40) + ' ' + st.quality + ' -> ' + (code || 'no answer') + (ct ? ' ' + ct.split(';')[0] : '') + (ok ? ' ok' : ' dropped'));
+      if (ok) { live.push(st); }
+    }));
+    return live;
+  };
+  /* turn host results into player servers: one name per server, the quality in its own field */
+  const toStreams = (res, lang) => res.map(s => ({
+    name: String(s.server + (s.lang ? ' ' + s.lang : (lang ? ' ' + lang : ''))).replace(/[|~,^]/g, ' ').replace(/\s+/g, ' ').trim(),
+    url: s.url, type: 'mp4', quality: s.q ? s.q + 'p' : 'Auto', headers: { ua: UA }
+  }));
+  const langs = s => ((String(s || '').match(/hindi|english|tamil|telugu|malayalam|kannada|bengali|punjabi|dual audio|multi audio/gi) || []).map(x => x.toLowerCase()).filter((x, i, l) => l.indexOf(x) === i).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' '));
+
+  return { UA, log, wait, tx, q1, qa, origin, hostOf, absU, fetchText, natReq, doc, blocked, hubcloud, gdflix, driveleech, bypass, supports, resolve, probe, toStreams, langs, quality };
+})();
+/*DL-END*/
+  const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
+  const FALLBACK = ['https://moviesmod.blue'];
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
+  const SEP = '@@';
+  const cleanTitle = s => String(s || '').replace(/^\s*Download\s+/i, '').replace(/\s+/g, ' ').trim();
+  const b64d = s => { try { return decodeURIComponent(escape(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { try { return atob(s); } catch (e2) { return ''; } } };
+  const unwrap = l => { l = String(l || ''); if (l.indexOf('url=') >= 0) { const d = b64d(decodeURIComponent(l.split('url=')[1])); return /^https?:/.test(d) ? d : l; } return l; };
+
+  let ACTIVE = '', DP = null;
+  const domain = () => (DP = DP || domain0());
+  const domain0 = async () => {
+    if (ACTIVE) { return ACTIVE; }
+    const cands = [];
+    try {
+      const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
+      const j = JSON.parse(String(r.body || '{}'));
+      const v = j.moviesmod || j.moviesmod_url;
+      if (v && typeof v === 'string') { cands.push(v.replace(/\/+$/, '')); }
+    } catch (e) { /* no helper */ }
+    FALLBACK.forEach(f => { if (cands.indexOf(f) < 0) { cands.push(f); } });
+    for (const c of cands) {
+      const r = await fetchText(c + '/', null);
+      log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
+      if (r.status >= 200 && r.status < 300 && !DL.blocked(r.body)) { ACTIVE = c; return c; }
+    }
+    ACTIVE = FALLBACK[0];
+    return ACTIVE;
+  };
+  const page = async path => {
+    const d = await domain();
+    const url = /^https?:/.test(path) ? path : d + path;
+    const r = await fetchText(url, d + '/');
+    if (r.status < 200 || r.status >= 300) { throw new Error('Site answered ' + r.status + (r.status === 403 || r.status === 503 ? ' (blocked by protection page)' : '')); }
+    if (DL.blocked(r.body)) { throw new Error('Site shows a protection page'); }
+    return r.body;
+  };
+
+  const ROWS = [['Latest', '/page/'], ['Web Series', '/web-series/on-going/page/'], ['Movies', '/movies/page/'], ['Animated Series', '/animated-web-series/page/']];
+  const cards = html => {
+    const d = BZ.html(html), out = [], seen = {};
+    qa(d, 'div.post-cards > article').forEach(art => {
+      const a = q1(art, 'a'); if (!a) { return; }
+      const href = a.getAttribute('href') || '', title = cleanTitle(a.getAttribute('title') || tx(q1(art, 'h2, h3')));
+      if (!href || !title || seen[href]) { return; } seen[href] = 1;
+      const im = q1(art, 'img');
+      let id; try { const u = new URL(href, ACTIVE || FALLBACK[0]); id = u.pathname + u.search; } catch (e) { return; }
+      out.push({ id, title, poster: im ? absU(im.getAttribute('src') || im.getAttribute('data-src') || '', ACTIVE || FALLBACK[0]) : '', badge: '' });
+    });
+    return out;
+  };
+  const row = async (p, n) => cards(await page(p + n));
+
+  BZ.register({
+    id: 'moviesmod',
+    name: 'Moviesmod',
+    version: 1,
+    base: FALLBACK[0],
+    test: 'avengers',
+
+    async home() {
+      const got = await Promise.all(ROWS.map(async r => {
+        try { return { title: r[0], items: await row(r[1], 1), next: n => row(r[1], n) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; }
+      }));
+      const rows = got.filter(r => r.items.length);
+      log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
+      if (!rows.length) { throw new Error('Moviesmod returned no rows.'); }
+      return { rows };
+    },
+
+    async search(qy, pg) {
+      const list = cards(await page('/search/' + encodeURIComponent(qy) + '/page/' + (Number(pg) || 1)));
+      log('search "' + qy + '": ' + list.length + ' results');
+      return list;
+    },
+
+    async details(id) {
+      const html = await page(id);
+      const d = BZ.html(html);
+      const og = k => { const e = q1(d, 'meta[property="' + k + '"]'); return (e && e.getAttribute('content')) || ''; };
+      const title = cleanTitle(og('og:title') || tx(q1(d, 'title')));
+      const poster = og('og:image');
+      const description = tx(q1(d, 'div.imdbwp__teaser')) || og('og:description');
+      const isSeries = /season/i.test(tx(q1(d, 'div.thecontent')));
+      const base = { title, poster, description, genres: [] };
+      if (!isSeries) {
+        const links = qa(d, 'a.maxbutton-download-links').map(a => unwrap(a.getAttribute('href'))).filter(Boolean);
+        log('details: ' + title + ', movie, ' + links.length + ' download buttons');
+        if (!links.length) { throw new Error('No download links found on this page.'); }
+        return Object.assign(base, { episodes: [{ id: 'M' + SEP + links.join(SEP), number: '1', title: title || 'Movie' }] });
+      }
+      const buttons = qa(d, 'a.maxbutton-episode-links, .maxbutton-g-drive, .maxbutton-af-download');
+      log('details: ' + title + ', series, ' + buttons.length + ' season buttons');
+      const map = {};
+      await Promise.all(buttons.map(async b => {
+        const label = tx(b.parentElement && b.parentElement.previousElementSibling);
+        const sn = Number((/(?:Season |S)(\d+)/i.exec(label) || [])[1]) || 1;
+        try {
+          const p = BZ.html(await page(unwrap(b.getAttribute('href'))));
+          let e = 1;
+          qa(p, 'h3, h4').forEach(h => {
+            const a = q1(h, 'a'), l = a && a.getAttribute('href'); if (!l) { return; }
+            const k = sn + ':' + e, o = map[k] = map[k] || { sn, e, links: [] }; if (o.links.indexOf(l) < 0) { o.links.push(l); } e++;
+          });
+        } catch (er) { log('season page: ' + er.message); }
+      }));
+      const eps = Object.keys(map).map(k => map[k]).sort((a, b) => a.sn - b.sn || a.e - b.e)
+        .map(o => ({ id: 'E' + SEP + o.links.join(SEP), number: String(o.e), title: 'Episode ' + o.e, season: o.sn }));
+      if (!eps.length) { throw new Error('No episodes were found on the season pages.'); }
+      return Object.assign(base, { episodes: eps });
+    },
+
+    async streams(epId) {
+      const parts = String(epId).split(SEP), kind = parts.shift();
+      const links = parts.filter(Boolean);
+      const sources = [];
+      if (kind === 'M') {
+        await Promise.all(links.map(async l => {
+          try {
+            const p = BZ.html(await page(l)), a = q1(p, 'a.maxbutton-1, a.maxbutton-5');
+            if (a && a.getAttribute('href')) { sources.push(a.getAttribute('href')); }
+          } catch (e) { log('movie page: ' + e.message); }
+        }));
+      } else { links.forEach(l => sources.push(l)); }
+      log('host links: ' + sources.length);
+      const res = [];
+      await Promise.all(sources.map(async h0 => {
+        let h = h0;
+        if (/unblocked/i.test(h)) { h = await DL.bypass(h); log('  bypass -> ' + (h ? DL.hostOf(h) : 'failed')); }
+        if (!h || !DL.supports(h)) { return; }
+        const got = await DL.resolve(h);
+        log('  ' + DL.hostOf(h) + ' -> ' + got.length + ' links');
+        got.forEach(s => res.push(Object.assign(s, { lang: DL.langs(s.file) })));
+      }));
+      const seen = {};
+      const list = DL.toStreams(res.filter(s => !seen[s.url] && (seen[s.url] = 1)), '');
+      const live = await DL.probe(list);
+      live.sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
+      log('streams ready: ' + live.length);
+      if (!live.length) { throw new Error('No playable link was found (the file hosts may be blocking this phone).'); }
+      return live;
+    }
+  });
+})();
