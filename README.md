@@ -32,8 +32,8 @@ Plugins are added to the table only after a phone test log with every step OK.
 | Anime World India | v16 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
 | AnimeStream | v3 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
 | GoTaku | v4 | Anime with hardsub and dub, trending and latest rows (new, untested) |
-| MoviesDrive | v2 | Hindi dubbed, dual audio and English movies and series (new, untested) |
-| Moviesmod | v2 | English and Hindi dubbed movies, web series and animated series (new, untested) |
+| MoviesDrive | v3 | Hindi dubbed, dual audio and English movies and series (new, untested) |
+| Moviesmod | v3 | English and Hindi dubbed movies, web series and animated series (new, untested) |
 
 ## Featured collections
 

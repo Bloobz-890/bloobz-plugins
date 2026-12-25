@@ -335,7 +335,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesdrive',
     name: 'MoviesDrive',
-    version: 2,
+    version: 3,
     base: FALLBACK[0],
     test: 'avengers',
 
@@ -411,6 +411,7 @@ const DL = (() => {
         log('  ' + DL.hostOf(h) + ' -> ' + got.length + ' links');
         got.forEach(s => res.push(Object.assign(s, { lang: DL.langs(s.file) })));
       }));
+      res.forEach(s => log('  file: ' + s.server + ' | ' + s.q + 'p | ' + (s.size || '?') + ' | ' + String(s.file || '').slice(0, 140)));
       const seen = {};
       const list = DL.toStreams(res.filter(s => !seen[s.url] && (seen[s.url] = 1)), '');
       const live = await DL.probe(list);
