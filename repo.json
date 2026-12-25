@@ -245,7 +245,8 @@
    "status": "beta",
    "url": "plugins/moviesdrive.js",
    "category": [
-    "movies"
+    "movies",
+    "series"
    ]
   },
   {
@@ -257,7 +258,8 @@
    "status": "beta",
    "url": "plugins/moviesmod.js",
    "category": [
-    "movies"
+    "movies",
+    "series"
    ]
   }
  ]
