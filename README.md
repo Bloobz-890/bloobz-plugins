@@ -30,7 +30,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | HiCine | v2 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
 | Movy | v2 | Movies and TV shows with audio in many languages, many servers (new, untested) |
 | Anime World India | v15 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
-| AnimeStream | v2 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
+| AnimeStream | v3 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
 | GoTaku | v3 | Anime with hardsub and dub, trending and latest rows (new, untested) |
 
 ## Featured collections

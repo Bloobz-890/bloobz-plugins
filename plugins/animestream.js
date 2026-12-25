@@ -25,18 +25,29 @@
   const jget = async path => {
     await refreshBase();
     const url = BASE + path;
-    const note = m => { if (diag < 6) { diag++; log('api ' + path.split('?')[0].slice(0, 30) + ': ' + m); } };
-    try {
-      const r = await wait(BZ.nat(url, { method: 'GET', headers: apiHdr(), ua: UA }), 9000, null);
-      if (!r) { note('phone no answer 9 s'); }
-      else if (r.status === 200) { try { return JSON.parse(String(r.body || '')); } catch (e) { note('phone 200 not json: ' + String(r.body || '').slice(0, 80)); } }
-      else { note('phone status ' + r.status + ' ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')); }
-    } catch (e) { note('phone error ' + (e && e.message)); }
-    try {
-      const r = await wait(BZ.get(url, { referer: BASE + '/', ua: UA, headers: { origin: BASE, accept: 'application/json, text/plain, */*' } }), 9000, null);
-      if (!r) { note('server no answer 9 s'); }
-      else { try { return JSON.parse(String(r.body || '')); } catch (e) { note('server status ' + r.status + ' ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')); } }
-    } catch (e) { note('server error ' + (e && e.message)); }
+    const note = m => { if (diag < 14) { diag++; log('api ' + path.split('?')[0].slice(0, 30) + ': ' + m); } };
+    const snip = b => String(b || '').slice(0, 80).replace(/\s+/g, ' ');
+    const phone = async () => {
+      const r = await wait(BZ.nat(url, { method: 'GET', headers: apiHdr(), ua: UA }), 8000, null);
+      if (!r) { note('phone no answer 8 s'); return null; }
+      try { return JSON.parse(String(r.body || '')); } catch (e) { note('phone status ' + r.status + ' ' + snip(r.body)); return null; }
+    };
+    const server = async () => {
+      const r = await wait(BZ.get(url, { referer: BASE + '/', ua: UA, headers: { origin: BASE, accept: 'application/json, text/plain, */*' } }), 8000, null);
+      if (!r) { note('server no answer 8 s'); return null; }
+      try { return JSON.parse(String(r.body || '')); } catch (e) { note('server status ' + r.status + ' ' + snip(r.body)); return null; }
+    };
+    const safe = f => f().catch(e => { note('error ' + (e && e.message)); return null; });
+    const both = await Promise.all([safe(phone), safe(server)]);
+    const got = both[0] || both[1]; if (got) { return got; }
+    if (typeof BZ.browse === 'function' && !jget.nb) {
+      try {
+        const b = await wait(BZ.browse(url, { until: 'load', timeout: 12000, ua: UA }), 14000, null);
+        const txt = b && b.html ? String(b.html).replace(/<[^>]+>/g, '') : '';
+        try { const j = JSON.parse(txt.trim()); if (j) { return j; } } catch (e) { note('browser got: ' + snip(txt)); jget.nb = 1; }
+        if (!b) { note('browser no answer'); jget.nb = 1; }
+      } catch (e) { note('browser error ' + (e && e.message)); jget.nb = 1; }
+    }
     throw new Error('AnimeStream did not answer (' + path.split('?')[0].slice(0, 40) + ')');
   };
   const S = (o, k) => { const v = o && o[k]; return (v == null || typeof v === 'object') ? '' : String(v).trim(); };
@@ -85,7 +96,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 2,
+    version: 3,
     base: DEF,
     test: 'naruto',
 

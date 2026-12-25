@@ -229,7 +229,7 @@
    "name": "AnimeStream",
    "description": "Anime in many languages with Sub, Dub, Hardsub and subtitle files",
    "lang": "en",
-   "version": 2,
+   "version": 3,
    "status": "beta",
    "url": "plugins/animestream.js",
    "category": [
