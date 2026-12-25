@@ -223,6 +223,18 @@
    "category": [
     "anime"
    ]
+  },
+  {
+   "id": "animestream",
+   "name": "AnimeStream",
+   "description": "Anime in many languages with Sub, Dub, Hardsub and subtitle files",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/animestream.js",
+   "category": [
+    "anime"
+   ]
   }
  ]
 }
