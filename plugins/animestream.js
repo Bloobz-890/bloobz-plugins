@@ -21,17 +21,23 @@
   };
   const apiHdr = () => ({ referer: BASE + '/', origin: BASE, accept: 'application/json, text/plain, */*' });
   /* the phone asks first, then the BlooBZ server */
+  let diag = 0;
   const jget = async path => {
     await refreshBase();
     const url = BASE + path;
+    const note = m => { if (diag < 6) { diag++; log('api ' + path.split('?')[0].slice(0, 30) + ': ' + m); } };
     try {
-      const r = await wait(BZ.nat(url, { method: 'GET', headers: apiHdr(), ua: UA }), 15000, null);
-      if (r && r.status === 200) { try { return JSON.parse(String(r.body || '')); } catch (e) { /* try the server */ } }
-    } catch (e) { /* server */ }
+      const r = await wait(BZ.nat(url, { method: 'GET', headers: apiHdr(), ua: UA }), 9000, null);
+      if (!r) { note('phone no answer 9 s'); }
+      else if (r.status === 200) { try { return JSON.parse(String(r.body || '')); } catch (e) { note('phone 200 not json: ' + String(r.body || '').slice(0, 80)); } }
+      else { note('phone status ' + r.status + ' ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')); }
+    } catch (e) { note('phone error ' + (e && e.message)); }
     try {
-      const r = await wait(BZ.get(url, { referer: BASE + '/', ua: UA, headers: { origin: BASE, accept: 'application/json, text/plain, */*' } }), 20000, { body: '' });
-      return JSON.parse(String(r.body || ''));
-    } catch (e) { throw new Error('AnimeStream did not answer (' + path.split('?')[0].slice(0, 40) + ')'); }
+      const r = await wait(BZ.get(url, { referer: BASE + '/', ua: UA, headers: { origin: BASE, accept: 'application/json, text/plain, */*' } }), 9000, null);
+      if (!r) { note('server no answer 9 s'); }
+      else { try { return JSON.parse(String(r.body || '')); } catch (e) { note('server status ' + r.status + ' ' + String(r.body || '').slice(0, 80).replace(/\s+/g, ' ')); } }
+    } catch (e) { note('server error ' + (e && e.message)); }
+    throw new Error('AnimeStream did not answer (' + path.split('?')[0].slice(0, 40) + ')');
   };
   const S = (o, k) => { const v = o && o[k]; return (v == null || typeof v === 'object') ? '' : String(v).trim(); };
   const lang = tag => {
@@ -79,7 +85,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 1,
+    version: 2,
     base: DEF,
     test: 'naruto',
 
