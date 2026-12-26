@@ -223,11 +223,11 @@ const DL = (() => {
   };
 
   /* find the address that answers: the one remembered from last time first, then every candidate at once (first good answer wins) */
-  const pickDomain = async (key, cands, extraFirst) => {
+  const pickDomain = async (key, cands, extraFirst, valid) => {
     const ok = async c => {
       const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
       log('site ' + c + ' -> ' + r.status + (blocked(r.body) ? ' (protection page)' : ''));
-      return r.status >= 200 && r.status < 300 && !blocked(r.body);
+      return r.status >= 200 && r.status < 300 && !blocked(r.body) && (!valid || valid.test(r.body));
     };
     let saved = ''; try { saved = localStorage.getItem('dom_' + key) || ''; } catch (e) { /* none */ }
     const list = [].concat(extraFirst || [], cands).filter((c, i, l) => c && l.indexOf(c) === i);
@@ -237,7 +237,7 @@ const DL = (() => {
       list.forEach(c => { ok(c).then(g => { if (g) { res(c); } }, () => { /* next */ }).then(() => { if (--left === 0) { res(''); } }); });
     });
     if (win) { try { localStorage.setItem('dom_' + key, win); } catch (e) { /* ignore */ } }
-    return win || list[0];
+    return win || (valid ? '' : list[0]);
   };
 
   const supports = h => /hubcloud|vcloud|hubcdn|gdflix|gdlink|driveseed|driveleech/i.test(h);
@@ -275,7 +275,7 @@ const DL = (() => {
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
-  const FALLBACK = ['https://moviesmod.blue', 'https://moviesmod.pro', 'https://moviesmod.zip', 'https://moviesmod.co', 'https://moviesmod.band', 'https://moviesmod.cash', 'https://moviesmod.free', 'https://moviesmod.mobi', 'https://moviesmod.dev', 'https://moviesmod.one', 'https://moviesmod.shop'];
+  const FALLBACK = ['https://moviesmod.blue'];
   const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const SEP = '@@';
   const cleanTitle = s => String(s || '').replace(/^\s*Download\s+/i, '').replace(/\s+/g, ' ').trim();
@@ -293,7 +293,8 @@ const DL = (() => {
       const v = j.moviesmod || j.moviesmod_url;
       if (v && typeof v === 'string') { first.push(v.replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
-    ACTIVE = await DL.pickDomain('moviesmod', FALLBACK, first);
+    ACTIVE = await DL.pickDomain('moviesmod', FALLBACK, first, /post-cards/);
+    if (!ACTIVE) { DP = null; throw new Error('Moviesmod has no working address right now (the old addresses now show other pages).'); }
     return ACTIVE;
   };
   const page = async path => {
@@ -333,7 +334,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesmod',
     name: 'Moviesmod',
-    version: 4,
+    version: 5,
     base: FALLBACK[0],
     test: 'avengers',
 
