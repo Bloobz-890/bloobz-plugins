@@ -222,6 +222,24 @@ const DL = (() => {
     } catch (e) { log('bypass: ' + e.message); return null; }
   };
 
+  /* find the address that answers: the one remembered from last time first, then every candidate at once (first good answer wins) */
+  const pickDomain = async (key, cands, extraFirst) => {
+    const ok = async c => {
+      const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
+      log('site ' + c + ' -> ' + r.status + (blocked(r.body) ? ' (protection page)' : ''));
+      return r.status >= 200 && r.status < 300 && !blocked(r.body);
+    };
+    let saved = ''; try { saved = localStorage.getItem('dom_' + key) || ''; } catch (e) { /* none */ }
+    const list = [].concat(extraFirst || [], cands).filter((c, i, l) => c && l.indexOf(c) === i);
+    if (saved && await ok(saved)) { return saved; }
+    const win = await new Promise(res => {
+      let left = list.length; if (!left) { res(''); return; }
+      list.forEach(c => { ok(c).then(g => { if (g) { res(c); } }, () => { /* next */ }).then(() => { if (--left === 0) { res(''); } }); });
+    });
+    if (win) { try { localStorage.setItem('dom_' + key, win); } catch (e) { /* ignore */ } }
+    return win || list[0];
+  };
+
   const supports = h => /hubcloud|vcloud|hubcdn|gdflix|gdlink|driveseed|driveleech/i.test(h);
   const resolve = async url => {
     const h = hostOf(url);
@@ -253,7 +271,7 @@ const DL = (() => {
   }));
   const langs = s => ((String(s || '').match(/hindi|english|tamil|telugu|malayalam|kannada|bengali|punjabi|dual audio|multi audio/gi) || []).map(x => x.toLowerCase()).filter((x, i, l) => l.indexOf(x) === i).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' '));
 
-  return { UA, log, wait, tx, q1, qa, origin, hostOf, absU, fetchText, natReq, doc, blocked, hubcloud, gdflix, driveleech, bypass, supports, resolve, probe, toStreams, langs, quality };
+  return { UA, pickDomain, log, wait, tx, q1, qa, origin, hostOf, absU, fetchText, natReq, doc, blocked, hubcloud, gdflix, driveleech, bypass, supports, resolve, probe, toStreams, langs, quality };
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
@@ -268,30 +286,14 @@ const DL = (() => {
   const domain = () => (DP = DP || domain0());
   const domain0 = async () => {
     if (ACTIVE) { return ACTIVE; }
-    const cands = [];
-    try { const sv = localStorage.getItem('bzdom_moviesmod'); if (sv) { cands.push(sv); } } catch (e) { /* no storage */ }
+    const first = [];
     try {
       const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
       const j = JSON.parse(String(r.body || '{}'));
       const v = j.moviesmod || j.moviesmod_url;
-      if (v && typeof v === 'string') { cands.push(v.replace(/\/+$/, '')); }
+      if (v && typeof v === 'string') { first.push(v.replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
-    FALLBACK.forEach(f => { if (cands.indexOf(f) < 0) { cands.push(f); } });
-    /* every address is asked at the same time, the first good answer wins */
-    const win = await new Promise(resolve => {
-      let left = cands.length;
-      cands.forEach(async c => {
-        let ok = false;
-        try {
-          const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
-          ok = r.status >= 200 && r.status < 300 && !DL.blocked(r.body);
-          log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
-        } catch (e) { /* next */ }
-        if (ok) { resolve(c); } else if (--left === 0) { resolve(''); }
-      });
-    });
-    ACTIVE = win || FALLBACK[0];
-    if (win) { try { localStorage.setItem('bzdom_moviesmod', win); } catch (e) { /* ignore */ } }
+    ACTIVE = await DL.pickDomain('moviesmod', FALLBACK, first);
     return ACTIVE;
   };
   const page = async path => {
