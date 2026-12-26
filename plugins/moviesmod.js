@@ -269,6 +269,7 @@ const DL = (() => {
   const domain0 = async () => {
     if (ACTIVE) { return ACTIVE; }
     const cands = [];
+    try { const sv = localStorage.getItem('bzdom_moviesmod'); if (sv) { cands.push(sv); } } catch (e) { /* no storage */ }
     try {
       const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
       const j = JSON.parse(String(r.body || '{}'));
@@ -276,12 +277,21 @@ const DL = (() => {
       if (v && typeof v === 'string') { cands.push(v.replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
     FALLBACK.forEach(f => { if (cands.indexOf(f) < 0) { cands.push(f); } });
-    for (const c of cands) {
-      const r = await fetchText(c + '/', null);
-      log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
-      if (r.status >= 200 && r.status < 300 && !DL.blocked(r.body)) { ACTIVE = c; return c; }
-    }
-    ACTIVE = FALLBACK[0];
+    /* every address is asked at the same time, the first good answer wins */
+    const win = await new Promise(resolve => {
+      let left = cands.length;
+      cands.forEach(async c => {
+        let ok = false;
+        try {
+          const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
+          ok = r.status >= 200 && r.status < 300 && !DL.blocked(r.body);
+          log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
+        } catch (e) { /* next */ }
+        if (ok) { resolve(c); } else if (--left === 0) { resolve(''); }
+      });
+    });
+    ACTIVE = win || FALLBACK[0];
+    if (win) { try { localStorage.setItem('bzdom_moviesmod', win); } catch (e) { /* ignore */ } }
     return ACTIVE;
   };
   const page = async path => {
@@ -295,15 +305,25 @@ const DL = (() => {
 
   const ROWS = [['Latest', '/page/'], ['Web Series', '/web-series/on-going/page/'], ['Movies', '/movies/page/'], ['Animated Series', '/animated-web-series/page/']];
   const cards = html => {
-    const d = BZ.html(html), out = [], seen = {};
-    qa(d, 'div.post-cards > article').forEach(art => {
-      const a = q1(art, 'a'); if (!a) { return; }
-      const href = a.getAttribute('href') || '', title = cleanTitle(a.getAttribute('title') || tx(q1(art, 'h2, h3')));
+    const d = BZ.html(html), out = [], seen = {}, org = ACTIVE || FALLBACK[0];
+    let list = qa(d, 'div.post-cards > article');
+    if (!list.length) { list = qa(d, 'article'); }
+    if (!list.length) {
+      /* the page layout changed: any link that holds a picture and leads to a title page */
+      list = qa(d, 'a[href]').filter(a => { if (!q1(a, 'img')) { return false; } try { const u = new URL(a.getAttribute('href'), org); return u.origin === origin(org) && u.pathname.length > 3 && !/^\/(page|category|tag|genre|search|wp-|\?)/.test(u.pathname); } catch (e) { return false; } });
+    }
+    list.forEach(art => {
+      const a = art.tagName === 'A' ? art : q1(art, 'a'); if (!a) { return; }
+      const href = a.getAttribute('href') || '', im = q1(art, 'img');
+      const title = cleanTitle(a.getAttribute('title') || tx(q1(art, 'h1, h2, h3, h4, h5, p')) || (im && im.getAttribute('alt')) || '');
       if (!href || !title || seen[href]) { return; } seen[href] = 1;
-      const im = q1(art, 'img');
-      let id; try { const u = new URL(href, ACTIVE || FALLBACK[0]); id = u.pathname + u.search; } catch (e) { return; }
-      out.push({ id, title, poster: im ? absU(im.getAttribute('src') || im.getAttribute('data-src') || '', ACTIVE || FALLBACK[0]) : '', badge: '' });
+      let id; try { const u = new URL(href, org); if (u.origin !== origin(org)) { return; } id = u.pathname + u.search; } catch (e) { return; }
+      out.push({ id, title, poster: im ? absU(im.getAttribute('src') || im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || '', org) : '', badge: '' });
     });
+    if (!out.length) {
+      const cls = {}; qa(d, 'a[href] img').slice(0, 6).forEach(i => { let p = i.parentElement, n = 0; while (p && n++ < 4) { if (p.className && typeof p.className === 'string') { cls[p.tagName.toLowerCase() + '.' + p.className.split(/\s+/)[0]] = 1; } p = p.parentElement; } });
+      log('no cards found; ' + qa(d, 'a[href]').length + ' links, picture parents: ' + Object.keys(cls).slice(0, 8).join(' | ') + '; starts: ' + String(html).slice(0, 120).replace(/\s+/g, ' '));
+    }
     return out;
   };
   const row = async (p, n) => cards(await page(p + n));
@@ -311,7 +331,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesmod',
     name: 'Moviesmod',
-    version: 3,
+    version: 4,
     base: FALLBACK[0],
     test: 'avengers',
 

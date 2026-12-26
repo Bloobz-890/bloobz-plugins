@@ -267,6 +267,7 @@ const DL = (() => {
   const domain0 = async () => {
     if (ACTIVE) { return ACTIVE; }
     const cands = [];
+    try { const sv = localStorage.getItem('bzdom_moviesdrive'); if (sv) { cands.push(sv); } } catch (e) { /* no storage */ }
     try {
       const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
       const j = JSON.parse(String(r.body || '{}'));
@@ -274,12 +275,21 @@ const DL = (() => {
       if (v && typeof v === 'string') { cands.push(v.replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
     FALLBACK.forEach(f => { if (cands.indexOf(f) < 0) { cands.push(f); } });
-    for (const c of cands) {
-      const r = await fetchText(c + '/', null);
-      log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
-      if (r.status >= 200 && r.status < 300 && !DL.blocked(r.body)) { ACTIVE = c; return c; }
-    }
-    ACTIVE = FALLBACK[0];
+    /* every address is asked at the same time, the first good answer wins */
+    const win = await new Promise(resolve => {
+      let left = cands.length;
+      cands.forEach(async c => {
+        let ok = false;
+        try {
+          const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
+          ok = r.status >= 200 && r.status < 300 && !DL.blocked(r.body);
+          log('site ' + c + ' -> ' + r.status + (DL.blocked(r.body) ? ' (protection page)' : ''));
+        } catch (e) { /* next */ }
+        if (ok) { resolve(c); } else if (--left === 0) { resolve(''); }
+      });
+    });
+    ACTIVE = win || FALLBACK[0];
+    if (win) { try { localStorage.setItem('bzdom_moviesdrive', win); } catch (e) { /* ignore */ } }
     return ACTIVE;
   };
   const page = async path => {
@@ -335,7 +345,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesdrive',
     name: 'MoviesDrive',
-    version: 3,
+    version: 4,
     base: FALLBACK[0],
     test: 'avengers',
 
