@@ -267,6 +267,21 @@
     "anime",
     "drama"
    ]
+  },
+  {
+   "id": "rareanimes",
+   "name": "Rare Toons India",
+   "description": "Hindi-dubbed cartoons and anime: Cartoon Network, Disney XD, Hungama, Pokemon (rareanimes.mov)",
+   "lang": "hi",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/rareanimes.js",
+   "category": [
+    "anime"
+   ],
+   "featured": [
+    "cartoon"
+   ]
   }
  ]
 }
