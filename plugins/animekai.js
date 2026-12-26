@@ -20,6 +20,7 @@
     } catch (e) { /* storage not available */ }
   };
   const readLog = () => { try { const l = JSON.parse(localStorage.getItem(LK) || '[]'); return l.length ? '(newest first)\n' + l.slice().reverse().join('\n') : ''; } catch (e) { return ''; } };
+  const hostOf = u => { const m = String(u || '').match(/^https?:\/\/([^/?#]+)/i); return m ? m[1].toLowerCase() : ''; };
   const path = u => String(u || '').replace(/^https?:\/\/[^/]+/, '');
   const absU = u => { u = String(u || '').trim(); if (!u) { return ''; } if (u.indexOf('//') === 0) { return 'https:' + u; } return /^https?:/.test(u) ? u : (u.charAt(0) === '/' ? DEF + u : ''); };
   const blocked = t => /challenge-platform|Just a moment/i.test(String(t || '').slice(0, 6000));
@@ -89,13 +90,22 @@
   const hlsStreams = async (master, label, referer, subs) => {
     const hd = { referer, 'User-Agent': UA };
     const signed = signUrl(master);
-    const r = await getR(signed, { headers: { referer }, timeout: 12000 });
+    let r = await getR(signed, { headers: { referer }, timeout: 12000 });
     const sh = { referer, ua: UA };
+    if (!/#EXTM3U/.test(r.body)) {
+      log('  playlist ' + r.status + ' from ' + hostOf(master) + path(master).replace(/[a-f0-9]{32}/g, 'id').slice(0, 50));
+      const o = (referer.match(/^https?:\/\/[^/]+/) || [''])[0];
+      const again = await getR(signed, { headers: { referer, Origin: o, Accept: '*/*' }, timeout: 12000 });
+      if (/#EXTM3U/.test(again.body)) { r = again; }
+      else { const plain = await getR(master, { headers: { referer }, timeout: 12000 }); if (/#EXTM3U/.test(plain.body)) { r = plain; log('  works without the token'); } }
+    }
     const vs = /#EXTM3U/.test(r.body) ? variants(master, r.body) : [];
     log('  playlist ' + r.status + ': ' + vs.length + ' qualities' + (vs.length || /#EXTM3U/.test(r.body) ? '' : ', body ' + JSON.stringify(r.body.slice(0, 60))));
     if (vs.length) { return vs.sort((a, b) => b.q - a.q).map(v => ({ name: nm(label), url: signUrl(v.url), type: 'hls', quality: v.q ? v.q + 'p' : 'Auto', headers: sh, subs })); }
     if (/#EXTM3U/.test(r.body)) { return [{ name: nm(label), url: signed, type: 'hls', quality: 'Auto', headers: sh, subs }]; }
-    return [];
+    /* our own request was refused: hand the address to the player anyway, it sends its own headers */
+    log('  could not read the playlist here, giving it to the player as it is');
+    return [{ name: nm(label), url: signed, type: 'hls', quality: 'Auto', headers: sh, subs }];
   };
   const subsOf = root => ((root && root.tracks) || []).filter(t => t && (t.kind === 'captions' || t.kind === 'subtitles') && t.file).map(t => ({ lang: nm(t.label || 'English'), url: t.file }));
 
@@ -126,6 +136,18 @@
   };
 
   /* MegaPlay player: getSources gives a plain or coded playlist address */
+  /* any other player: look for a playlist address in its page */
+  const generic = async (embed, label, referer) => {
+    try {
+      const r = await getR(embed, { headers: { referer }, timeout: 12000 });
+      const body = r.body.replace(/\\\//g, '/');
+      const m = body.match(/https?:\/\/[^"'\s<>\\]+\.m3u8[^"'\s<>\\]*/);
+      if (m) { log('  found a playlist by scanning ' + hostOf(embed)); return hlsStreams(m[0], label + ' ' + hostOf(embed).split('.')[0], embed, []); }
+      const js = (body.match(/<script[^>]+src="([^"]+)"/g) || []).slice(0, 4).map(x => x.slice(x.indexOf('src="') + 5, -1).slice(0, 60));
+      log('  player ' + hostOf(embed) + path(embed).replace(/[A-Za-z0-9_-]{12,}/g, 'x').slice(0, 40) + ': ' + r.status + ', ' + body.length + ' chars, scripts ' + js.join(' ') + ', starts ' + JSON.stringify(body.replace(/\s+/g, ' ').slice(0, 100)));
+    } catch (e) { log('  player scan: ' + e.message); }
+    return [];
+  };
   let seeds = null;
   const decodeEnc = async (enc, base) => {
     const dec = (k, v) => {
@@ -156,10 +178,10 @@
       const base = 'https://' + h;
       for (const ep of ['getSourcesNew', 'getSources']) {
         const j = await json(base + '/stream/' + ep + '?id=' + id + '&type=' + type, { referer: embed, Origin: base, 'X-Requested-With': 'XMLHttpRequest', Accept: '*/*' });
-        if (!j) { continue; }
+        if (!j) { log('  megaplay ' + h + ' ' + ep + ': no readable answer'); continue; }
         let file = j.sources && (j.sources.file || (j.sources[0] && j.sources[0].file)) || '';
         if (!file && j.enc) { file = await decodeEnc(String(j.enc), base); }
-        if (!file) { continue; }
+        if (!file) { log('  megaplay ' + h + ' ' + ep + ': answer without a playlist ' + JSON.stringify(j).slice(0, 140)); continue; }
         return hlsStreams(file, label + ' MegaPlay', embed, subsOf(j));
       }
     }
@@ -270,7 +292,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 1,
+    version: 2,
     base: DEF,
     test: 'naruto',
 
@@ -328,7 +350,7 @@ const DOM = (() => {
           if (seenEmbed[embed]) { return; } seenEmbed[embed] = 1;
           const label = (j.ty === 'dub' ? 'Dub ' : j.ty === 'hsub' ? 'Hardsub ' : 'Sub ') + nm(j.name);
           let got = [];
-          if (/megavid/i.test(embed)) { got = await megavid(embed, label); } else if (/megaplay/i.test(embed)) { got = await megaplay(embed, label, DEF + epPath); } else { log('  ' + j.ty + ' ' + j.name + ': player ' + (embed.match(/^https?:\/\/([^/]+)/) || [])[1] + ' is not supported yet'); }
+          if (/megavid/i.test(embed)) { got = await megavid(embed, label); } else if (/megaplay/i.test(embed)) { got = await megaplay(embed, label, DEF + epPath); } else if (await (got = await generic(embed, label, DEF + epPath), got.length)) { /* found by scanning */ } else { log('  ' + j.ty + ' ' + j.name + ': player ' + (embed.match(/^https?:\/\/([^/]+)/) || [])[1] + ' is not supported yet'); }
           log('  ' + label + ': ' + got.length + ' streams');
           got.forEach(s => out.push(s));
         } catch (e) { log('  ' + j.ty + ' ' + j.name + ': ' + e.message); }
