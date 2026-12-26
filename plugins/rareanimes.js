@@ -169,7 +169,7 @@
     const m = cfg && cfg.match(/"file"\s*:\s*"([^"]*\.m3u8)"/);
     const u = m ? m[1].replace(/\\\//g, '/') : '';
     if (!/^https?:/.test(u)) { log('MultiQuality: no playlist (' + r.status + ', ' + r.body.length + ' chars, player script ' + (r.body.indexOf('_juicycodes(') >= 0 ? 'found' : 'missing') + ')'); return []; }
-    return [{ name: label, url: u, type: 'hls', quality: 'Auto', headers: { referer: 'https://' + ARGON + '/', origin: 'https://' + ARGON, ua: UA } }];
+    return [{ name: label, url: u, type: 'hls', quality: 'Auto', headers: { referer: 'https://' + ARGON + '/', origin: 'https://' + ARGON, ua: UA, extra: { 'Accept-Language': AL, Accept: '*/*', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' } } }];
   };
   const pixel = (id, label) => [{ name: label, url: 'https://' + PIXEL + '/api/file/' + id, type: 'mp4', quality: 'Auto', headers: { ua: UA } }];
   const streambeta = async (id, label) => {
@@ -291,7 +291,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 3,
+    version: 4,
     base: DEF,
     test: 'doraemon',
 
@@ -384,6 +384,21 @@ const DOM = (() => {
           log('  ' + v[0] + ': ' + t.t + ' -> ' + got.length + ' links');
           got.forEach(s => res.push(s));
         } catch (e) { log('  ' + v[0] + ': ' + e.message); }
+      }));
+      await Promise.all(res.filter(x => x.type === 'hls').map(async st => {
+        try {
+          const hh = { referer: st.headers.referer, origin: st.headers.origin, 'Accept-Language': AL, Accept: '*/*' };
+          const r = await wait(BZ.nat(st.url, { method: 'GET', headers: hh, ua: UA }), 9000, null);
+          const body = r ? String(r.body || '') : '';
+          log('  playlist check: ' + (r ? r.status : 'no answer') + ', ' + body.length + ' chars, starts ' + JSON.stringify(body.slice(0, 60)));
+          const seg = (body.split('\n').filter(l => l && l.charAt(0) !== '#')[0] || '').trim();
+          if (seg) {
+            const su = /^https?:/.test(seg) ? seg : st.url.replace(/[^/]*$/, '') + seg;
+            const r2 = await wait(BZ.nat(su, { method: 'GET', headers: Object.assign({ range: 'bytes=0-1023' }, hh), ua: UA }), 9000, null);
+            const b2 = r2 ? String(r2.body || '') : '';
+            log('  first part: ' + (r2 ? r2.status : 'no answer') + ' ' + su.replace(/^https?:\/\//, '').slice(0, 70) + (r2 && r2.status >= 300 ? ' body ' + JSON.stringify(b2.slice(0, 60)) : ''));
+          }
+        } catch (e) { log('  playlist check: ' + e.message); }
       }));
       const ok = (await Promise.all(res.map(async s => (s.type === 'hls' || await probe(s)) ? s : null))).filter(Boolean);
       log('streams ready: ' + ok.length);
