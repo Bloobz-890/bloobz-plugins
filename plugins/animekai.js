@@ -170,20 +170,26 @@
   const megaplay = async (embed, label, referer) => {
     const host = (embed.match(/^https?:\/\/([^/]+)/) || [])[1]; if (!host) { return []; }
     const page = (await getR(embed, { headers: { referer: referer || ('https://' + host + '/') } })).body;
-    const id = (page.match(/data-realid=["'](\d+)/) || page.match(/data-id=["'](\d+)/) || embed.match(/\/stream\/(?:videojs\/)?s-\d+\/(\d+)\//) || [])[1];
-    if (!id) { log('  megaplay: no id on the player page (' + page.length + ' chars)'); return []; }
+    const attrs = (page.match(/data-[a-z-]+=["'][^"']{1,40}["']/g) || []).slice(0, 10).join(' ');
+    const ids = [];
+    [page.match(/data-realid=["']([^"']+)/), page.match(/data-id=["']([^"']+)/), embed.match(/\/stream\/(?:videojs\/)?s-\d+\/([^/?#]+)/), embed.match(/\/e\/([^/?#]+)/)].forEach(m => { if (m && m[1] && ids.indexOf(m[1]) < 0) { ids.push(m[1]); } });
+    log('  megaplay page: ' + page.length + ' chars, ids ' + ids.join('/') + ', attributes ' + attrs.slice(0, 160) + ', embed ' + path(embed).slice(0, 50));
+    if (!ids.length) { return []; }
     const type = (embed.match(/\/(dub|sub|hsub)(?:[/?#]|$)/) || [])[1] || 'sub';
     const alt = (page.match(/data-domain=["']([^"']+)["']/) || [])[1];
     const hosts = [host].concat(alt && alt !== host ? [alt] : []);
     for (const h of hosts) {
       const base = 'https://' + h;
-      for (const ep of ['getSourcesNew', 'getSources']) {
-        const j = await json(base + '/stream/' + ep + '?id=' + id + '&type=' + type, { referer: embed, Origin: base, 'X-Requested-With': 'XMLHttpRequest', Accept: '*/*' });
-        if (!j) { log('  megaplay ' + h + ' ' + ep + ': no readable answer'); continue; }
-        let file = j.sources && (j.sources.file || (j.sources[0] && j.sources[0].file)) || '';
-        if (!file && j.enc) { file = await decodeEnc(String(j.enc), base); }
-        if (!file) { log('  megaplay ' + h + ' ' + ep + ': answer without a playlist ' + JSON.stringify(j).slice(0, 140)); continue; }
-        return hlsStreams(file, label + ' MegaPlay', embed, subsOf(j));
+      for (const id of ids) {
+        for (const ep of ['getSourcesNew', 'getSources']) {
+          const url = base + '/stream/' + ep + '?id=' + encodeURIComponent(id) + '&type=' + type;
+          const j = await json(url, { referer: embed, Origin: base, 'X-Requested-With': 'XMLHttpRequest', Accept: '*/*' });
+          if (!j) { log('  megaplay ' + h + ' ' + ep + ' id ' + id + ': no readable answer'); continue; }
+          let file = j.sources && (j.sources.file || (j.sources[0] && j.sources[0].file)) || '';
+          if (!file && j.enc) { file = await decodeEnc(String(j.enc), base); }
+          if (!file) { log('  megaplay ' + h + ' ' + ep + ' id ' + id + ': ' + JSON.stringify(j).slice(0, 120)); continue; }
+          return hlsStreams(file, label + ' MegaPlay', embed, subsOf(j));
+        }
       }
     }
     log('  megaplay: no playlist from ' + hosts.join(', '));
@@ -293,7 +299,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 3,
+    version: 4,
     base: DEF,
     test: 'naruto',
 
