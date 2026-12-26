@@ -64,6 +64,17 @@
     });
     return out;
   };
+  const widgetCards = box => {
+    const out = [], seen = {};
+    qa(box, 'a[href]').forEach(a => {
+      const href = absU(a.getAttribute('href')); if (!href || hostOf(href).replace(/^www\./, '') !== hostOf(DEF).replace(/^www\./, '')) { return; }
+      const id = path(href); if (id.length < 6 || /\/(category|tag|page|author)\/|#|\?/.test(id) || seen[id]) { return; }
+      const im = q1(a, 'img') || (a.parentElement && q1(a.parentElement, 'img'));
+      const title = (a.getAttribute('title') || tx(a) || (im && im.getAttribute('alt')) || '').trim(); if (!title || !im) { return; }
+      seen[id] = 1; out.push({ id, title, poster: img(im), badge: '' });
+    });
+    return out;
+  };
   const ROWS = [['Hindi Dub', 'hindi-dub'], ['Cartoon Network', 'cartoon-network'], ['Disney XD', 'disney-xd'], ['Hungama', 'hungama'], ['Marvel HQ', 'marvel-hq'], ['Pokemon', 'pokemon']];
   const rowUrl = (slug, n) => '/hindi/category/' + slug + '/' + (n > 1 ? 'page/' + n + '/' : '');
 
@@ -655,7 +666,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 7,
+    version: 8,
     base: DEF,
     test: 'doraemon',
     get settings() { return [{ key: 'slow', label: 'More servers', group: 'Content', title: 'More servers', type: 'choice', options: [{ v: '', label: 'Off (fast)' }, { v: '1', label: 'On (slow, opens a hidden browser)' }] }]; },
@@ -676,12 +687,25 @@ const DOM = (() => {
           seen[h] = 1; menu.push([t, h.replace(/\/+$/, '')]);
         });
         log('menu links: ' + menu.slice(0, 20).map(m => m[0] + '=' + path(m[1])).join(', '));
-        const hc = cards(await get('/'));
+        const fp = await get('/');
+        const hc = cards(fp);
         log('front page cards: ' + hc.length);
-        if (hc.length) { rows.push({ title: 'Latest', items: hc, next: async n => cards(await get('/page/' + n + '/')) }); }
+        if (hc.length) { rows.push({ title: 'Latest episodes', items: hc, next: async n => cards(await get('/page/' + n + '/')) }); }
+        /* lists the front page shows under its own headings (popular, trending, top ...) */
+        const fd = BZ.html(fp), heads = [];
+        qa(fd, 'h1, h2, h3, h4, .widget-title, .herald-widget-title').forEach(h => {
+          const t = tx(h); if (!t || t.length > 40) { return; }
+          heads.push(t);
+          if (!/popular|trending|top|hot|most|best|featured|recommended/i.test(t) || rows.some(r => r.title === t)) { return; }
+          let box = h.parentElement, items = [];
+          for (let k = 0; k < 3 && box && !items.length; k++) { items = widgetCards(box); box = box.parentElement; }
+          if (items.length >= 3) { rows.push({ title: t, items }); }
+        });
+        log('front page headings: ' + heads.slice(0, 20).join(' | '));
       } catch (e) { log('home page: ' + e.message); }
       menu = menu.filter(m => !/^(home|contact|about|dmca|privacy|request|telegram|join|disclaimer)/i.test(m[0])).slice(0, 8);
       await Promise.all(menu.map(m => addRow(m[0], n => m[1] + '/' + (n > 1 ? 'page/' + n + '/' : ''))));
+      await addRow('Movies', n => (n > 1 ? '/page/' + n : '') + '/?s=' + encodeURIComponent('movie'));
       if (rows.length < 3) {
         /* the menu gave too little: use searches for the usual channels */
         for (const r of [['Hindi Dub', 'hindi dub'], ['Cartoon Network', 'cartoon network'], ['Disney XD', 'disney xd'], ['Hungama', 'hungama'], ['Pokemon', 'pokemon'], ['Marvel', 'marvel']]) {
