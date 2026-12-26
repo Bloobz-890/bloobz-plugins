@@ -36,13 +36,17 @@ const DL = (() => {
   const blocked = t => /challenge-platform|Just a moment/i.test(t);
 
   /* one page: from the phone first (a site may block servers), then through the BlooBZ server */
-  const JAR = {}, BRW = {};
+  const JAR = {}, BRW = {}, PROT = {};
   const ckOf = url => { const o = origin(url); if (!JAR[o]) { try { const j = JSON.parse(localStorage.getItem('jar_' + o) || 'null'); if (j && Date.now() - j.t < 1800000) { JAR[o] = j.c; } } catch (e) { /* none */ } } return JAR[o] || ''; };
   const fetchText = async (url, ref, extra) => {
     extra = extra || {};
     if (ckOf(url) && !(extra.headers && (extra.headers.cookie || extra.headers.Cookie))) { extra = Object.assign({}, extra, { headers: Object.assign({}, extra.headers || {}, { Cookie: ckOf(url) }) }); }
-    const out = await fetchText0(url, ref, extra);
-    if (!blocked(out.body) || extra.noBrowse || typeof BZ.browse !== 'function') { return out; }
+    const o0 = origin(url);
+    /* a site that already showed a protection page (or did not answer at all) goes straight to the hidden browser */
+    const out = PROT[o0] && !extra.noBrowse && typeof BZ.browse === 'function' ? { status: 0, body: '' } : await fetchText0(url, ref, extra);
+    const bad = blocked(out.body) || out.status === 0 || out.status === 403 || out.status === 503;
+    if (!bad || extra.noBrowse || typeof BZ.browse !== 'function') { return out; }
+    PROT[o0] = 1;
     /* the hidden browser passes the protection page; one at a time per site, its cookie is kept for the next requests */
     const o = origin(url);
     const browse1 = async u => {
@@ -394,7 +398,7 @@ const DL = (() => {
     id: 'moviesmod',
     get settings() { return [{ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat(FALLBACK.map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }]; },
     name: 'Moviesmod',
-    version: 13,
+    version: 14,
     base: FALLBACK[0],
     test: 'avengers',
 
