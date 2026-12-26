@@ -2,7 +2,7 @@
    BlooBZ (GPL-3.0).
    Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside Animesalt. */
 (() => {
-  const DEF = 'https://animesalt.cx';
+  let DEF = 'https://animesalt.cx';
   const UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
   const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
   const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
@@ -187,10 +187,109 @@
     return { name: label + ' (web)', url: embed, type: 'embed', quality: 'Auto' };
   };
 
-  BZ.register({
+/*DOM-START*/
+/* Site address helper shared by the plugins: an address list per site, automatic switching when one stops answering,
+   the Site address setting, and a remembered working address.
+   Use: DOM.wrap(plugin, { id, key, domains: [...], valid: /marker in the real page/, get: () => current, set: u => {...} }) returns the plugin. */
+const DOM = (() => {
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const log = m => { try { BZ.log(String(m)); } catch (e) { /* ignore */ } };
+  const wait = (p, ms, dflt) => Promise.race([p, new Promise(res => setTimeout(() => res(dflt), ms))]);
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
+  const ADDR = ['https://raw.githubusercontent.com/', 'Saurabh', 'Kaperwan/Utils/refs/heads/main/urls.json'].join('');
+  const clean = u => String(u || '').trim().replace(/\/+$/, '');
+  const lists = {};
+  const remote = async (url, keys) => {
+    try {
+      if (!lists[url]) { lists[url] = wait(BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
+      const j = await lists[url]; const out = [];
+      keys.forEach(k => { const v = j && j[k]; if (v && /^https?:/.test(v)) { out.push(clean(v)); } });
+      return out;
+    } catch (e) { return []; }
+  };
+  const PARK = /domain (is )?for sale|buy this domain|parked|this domain may be for sale|sedo|hugedomains/i;
+  const CHAL = /just a moment|challenge-platform|checking your browser|cf-browser-verification/i;
+  /* 2 = the real site answered, 1 = alive behind a protection page, 0 = nothing useful */
+  const probe = async (c, valid) => {
+    let r = null;
+    try {
+      r = typeof BZ.nat === 'function' ? await wait(BZ.nat(c + '/', { method: 'GET', headers: { referer: c + '/', Accept: 'text/html,*/*' }, ua: UA }), 8000, null) : await wait(BZ.get(c + '/', { ua: UA }), 8000, null);
+    } catch (e) { r = null; }
+    if (!r || !r.status) { log('site ' + c + ' -> no answer'); return 0; }
+    const body = String(r.body || '');
+    if ((r.status === 403 || r.status === 503) && CHAL.test(body)) { log('site ' + c + ' -> protection page'); return 1; }
+    if (r.status < 200 || r.status >= 300) { log('site ' + c + ' -> ' + r.status); return 0; }
+    if (PARK.test(body.slice(0, 4000)) || body.length < 1200) { log('site ' + c + ' -> not the site (' + body.length + ' chars)'); return 0; }
+    if (valid && !valid.test(body)) { log('site ' + c + ' -> a different page'); return 0; }
+    log('site ' + c + ' -> ok');
+    return 2;
+  };
+  const SAVE = 'dom2_';
+  const saved = id => { try { const o = JSON.parse(localStorage.getItem(SAVE + id) || 'null'); return o && o.u ? o : null; } catch (e) { return null; } };
+  const keep = (id, u) => { try { localStorage.setItem(SAVE + id, JSON.stringify({ u, t: Date.now() })); } catch (e) { /* ignore */ } };
+  const forget = id => { try { localStorage.removeItem(SAVE + id); } catch (e) { /* ignore */ } };
+
+  const pick = async (cfg, skip) => {
+    const first = [].concat(await remote(FIREBASE, cfg.keys || [cfg.key]), await remote(ADDR, cfg.keys || [cfg.key]));
+    const list = first.concat(cfg.domains || []).map(clean).filter((c, i, l) => c && l.indexOf(c) === i && c !== skip);
+    if (!list.length) { return ''; }
+    const got = await new Promise(res => {
+      let left = list.length, prot = '';
+      list.forEach(c => { probe(c, cfg.valid).then(v => { if (v === 2) { res(c); } else if (v === 1 && !prot) { prot = c; } }, () => { /* next */ }).then(() => { if (--left === 0) { res(prot); } }); });
+    });
+    return got;
+  };
+
+  const wrap = (plugin, cfg) => {
+    const id = cfg.id;
+    const cur = cfg.get || (() => plugin.base), put = cfg.set || (u => { plugin.base = u; });
+    const userAddr = () => { try { let u = clean(BZ.pref(id, 'domain', '')); if (u && !/^https?:/i.test(u)) { u = 'https://' + u; } return u; } catch (e) { return ''; } };
+    let ready = null;
+    const apply = u => { if (u && u !== cur()) { log('using ' + u); } if (u) { put(u); plugin.base = u; } };
+    const ensure = force => {
+      const u = userAddr(); if (u) { apply(u); return Promise.resolve(); }
+      if (force) { ready = null; }
+      if (!ready) {
+        ready = (async () => {
+          const s = saved(id);
+          if (s && !force && Date.now() - s.t < 6 * 3600000) { apply(s.u); return; }
+          const w = await pick(cfg, force ? cur() : '');
+          if (w) { apply(w); keep(id, w); } else if (s) { apply(s.u); } else { log('no address answered, keeping ' + cur()); }
+        })().catch(e => { log('address check: ' + e.message); });
+      }
+      return ready;
+    };
+    const retryable = e => /answered (0|5\d\d|403|404|503)|no answer|did not answer|protection|blocked|failed to fetch|http 5|api 5|timeout|network|not the site|returned no/i.test(String((e && e.message) || e));
+    ['home', 'search', 'details', 'streams', 'more'].forEach(m => {
+      const orig = plugin[m]; if (typeof orig !== 'function') { return; }
+      plugin[m] = async function () {
+        const a = arguments;
+        await ensure(false);
+        try { return await orig.apply(this, a); } catch (e) {
+          if (!userAddr() && retryable(e)) {
+            const before = cur(); forget(id); await ensure(true);
+            if (cur() !== before) { log('switched address to ' + cur() + ', trying again'); return orig.apply(this, a); }
+          }
+          throw e;
+        }
+      };
+    });
+    /* the Site address setting, next to whatever settings the plugin already has */
+    const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
+    const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
+    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
+      const l = [].concat(own()); if (!l.some(x => x && x.key === 'domain')) { l.unshift({ key: 'domain', label: 'Site address', group: 'Connection', title: 'Site address (leave empty to find it automatically)', type: 'text' }); }
+      return l;
+    } });
+    return plugin;
+  };
+  return { wrap, pick, probe, remote };
+})();
+/*DOM-END*/
+  BZ.register(DOM.wrap({
     id: 'animesalt',
     name: 'Animesalt',
-    version: 8,
+    version: 9,
     base: DEF,
     test: 'naruto',
 
@@ -276,5 +375,5 @@
       if (!out.length) { throw new Error('No player found. Search "log" in Animesalt and send the log.'); }
       return out;
     }
-  });
+  }, { id: 'animesalt', key: 'animesalt', domains: ['https://animesalt.cx', 'https://animesalt.ac', 'https://animesalt.to', 'https://animesalt.in'], valid: null, get: () => DEF, set: u => { DEF = u; } }));
 })();
