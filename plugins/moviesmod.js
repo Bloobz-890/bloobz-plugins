@@ -37,7 +37,7 @@ const DL = (() => {
 
   /* one page: from the phone first (a site may block servers), then through the BlooBZ server */
   const JAR = {}, BRW = {};
-  const ckOf = url => JAR[origin(url)] || '';
+  const ckOf = url => { const o = origin(url); if (!JAR[o]) { try { const j = JSON.parse(localStorage.getItem('jar_' + o) || 'null'); if (j && Date.now() - j.t < 1800000) { JAR[o] = j.c; } } catch (e) { /* none */ } } return JAR[o] || ''; };
   const fetchText = async (url, ref, extra) => {
     extra = extra || {};
     if (ckOf(url) && !(extra.headers && (extra.headers.cookie || extra.headers.Cookie))) { extra = Object.assign({}, extra, { headers: Object.assign({}, extra.headers || {}, { Cookie: ckOf(url) }) }); }
@@ -48,17 +48,18 @@ const DL = (() => {
     const browse1 = async u => {
       try {
         log('opening ' + hostOf(u) + ' in the hidden browser');
-        const r = await BZ.browse(u, { until: 'load', timeout: 40000, ua: UA });
+        const r = await BZ.browse(u, { until: 'load', timeout: 25000, ua: UA });
         const html = String((r && r.html) || '');
         const ck = ((r && r.cookies) || []).map(c => c.name + '=' + c.value).join('; ');
-        if (ck) { JAR[o] = ck; }
+        if (ck) { JAR[o] = ck; try { localStorage.setItem('jar_' + o, JSON.stringify({ c: ck, t: Date.now() })); } catch (e) { /* ignore */ } }
+        log('hidden browser: ' + (html ? html.length + ' chars' + (blocked(html) ? ', still a protection page' : '') : 'no page') + ', cookie ' + (ck ? 'kept' : 'none'));
         return html && !blocked(html) ? { status: 200, body: html, url: u, headers: {}, via: 'browser' } : null;
       } catch (e) { log('browser: ' + e.message); return null; }
     };
     /* one browser at a time per site; after the first pass its cookie is tried on the phone/server for the other pages */
     const prev = BRW[o] || Promise.resolve();
     const mine = prev.then(async () => {
-      if (JAR[o]) { const again = await fetchText0(url, ref, Object.assign({}, extra, { headers: Object.assign({}, extra.headers || {}, { Cookie: JAR[o] }) })); if (!blocked(again.body)) { return again; } }
+      if (JAR[o]) { const again = await fetchText0(url, ref, Object.assign({}, extra, { headers: Object.assign({}, extra.headers || {}, { Cookie: JAR[o] }) })); log('cookie retry -> ' + again.status + (blocked(again.body) ? ' (protection page)' : ' ok')); if (!blocked(again.body)) { return again; } }
       return (await browse1(url)) || out;
     });
     BRW[o] = mine.catch(() => null);
@@ -393,7 +394,7 @@ const DL = (() => {
     id: 'moviesmod',
     get settings() { return [{ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat(FALLBACK.map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }]; },
     name: 'Moviesmod',
-    version: 12,
+    version: 13,
     base: FALLBACK[0],
     test: 'avengers',
 
