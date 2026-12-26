@@ -45,14 +45,14 @@ const DL = (() => {
         const r = await wait(BZ.nat(url, { method: 'GET', headers: Object.assign({ referer: rf || origin(url) + '/' }, BH(rf), extra.headers || {}), ua: UA }), 15000, null);
         if (r && r.status) {
           first = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'phone' };
-          if (r.status < 400 || r.status === 404) { return first; }
+          if ((r.status < 400 || r.status === 404) && !blocked(first.body)) { return first; }
         }
       } catch (e) { /* fall back */ }
     }
     const hh = extra.headers || {}, ck = hh.cookie || hh.Cookie || '';
     const r = await wait(BZ.get(url, { referer: rf || origin(url) + '/', ua: UA, cookie: ck || undefined }), 25000, { status: 0, body: '' });
     const sv = { status: r.status, body: String(r.body || ''), url, headers: r.headers, via: 'server' };
-    if (first && !(sv.status >= 200 && sv.status < 300)) { return first; }
+    if (first && !(sv.status >= 200 && sv.status < 300) || (first && blocked(sv.body) && !blocked(first.body))) { return first; }
     return sv;
   };
   /* any request from the phone (form posts, redirects kept by hand) */
@@ -235,18 +235,21 @@ const DL = (() => {
   /* find the address that answers: the one remembered from last time first, then every candidate at once (first good answer wins) */
   const pickDomain = async (key, cands, extraFirst, valid) => {
     const ok = async c => {
-      const r = await wait(fetchText(c + '/', null), 8000, { status: 0, body: '' });
-      log('site ' + c + ' -> ' + r.status + (blocked(r.body) ? ' (protection page)' : ''));
-      return r.status >= 200 && r.status < 300 && !blocked(r.body) && (!valid || valid.test(r.body));
+      const r = await wait(fetchText(c + "/", null), 22000, { status: 0, body: '' });
+      const bl = blocked(r.body);
+      log('site ' + c + ' -> ' + r.status + (bl ? ' (protection page)' : ''));
+      if (r.status >= 200 && r.status < 300 && !bl && (!valid || valid.test(r.body))) { return 2; }
+      return bl && r.status > 0 ? 1 : 0;
     };
     let saved = ''; try { saved = localStorage.getItem('dom_' + key) || ''; } catch (e) { /* none */ }
     const list = [].concat(extraFirst || [], cands).filter((c, i, l) => c && l.indexOf(c) === i);
-    if (saved && await ok(saved)) { return saved; }
+    if (saved && await ok(saved) === 2) { return saved; }
+    let prot = '';
     const win = await new Promise(res => {
       let left = list.length; if (!left) { res(''); return; }
-      list.forEach(c => { ok(c).then(g => { if (g) { res(c); } }, () => { /* next */ }).then(() => { if (--left === 0) { res(''); } }); });
+      list.forEach(c => { ok(c).then(g => { if (g === 2) { res(c); } else if (g === 1 && !prot) { prot = c; } }, () => { /* next */ }).then(() => { if (--left === 0) { res(prot); } }); });
     });
-    if (win) { try { localStorage.setItem('dom_' + key, win); } catch (e) { /* ignore */ } }
+    if (win && win !== prot) { try { localStorage.setItem('dom_' + key, win); } catch (e) { /* ignore */ } }
     return win || (valid ? '' : list[0]);
   };
 
@@ -375,7 +378,7 @@ const DL = (() => {
     id: 'moviesdrive',
     get settings() { return [{ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat(FALLBACK.map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }]; },
     name: 'MoviesDrive',
-    version: 9,
+    version: 10,
     base: FALLBACK[0],
     test: 'avengers',
 
