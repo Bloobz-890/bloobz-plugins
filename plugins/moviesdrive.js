@@ -305,6 +305,11 @@ const DL = (() => {
   const domain = () => (DP = DP || domain0());
   const domain0 = async () => {
     if (ACTIVE) { return ACTIVE; }
+    /* an address typed in Settings > MoviesDrive > Settings always wins */
+    try {
+      let u = String(BZ.pref('moviesdrive', 'domain', '') || '').trim().replace(/\/+$/, '');
+      if (u) { if (!/^https?:/i.test(u)) { u = 'https://' + u; } log('using the address from Settings: ' + u); ACTIVE = u; return ACTIVE; }
+    } catch (e) { /* no setting */ }
     const first = [];
     try {
       const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
@@ -368,8 +373,11 @@ const DL = (() => {
 
   BZ.register({
     id: 'moviesdrive',
+    get settings() {
+      return [{ key: 'domain', label: 'Site address', group: 'Connection', title: 'Site address (leave empty to find it automatically)', type: 'text' }];
+    },
     name: 'MoviesDrive',
-    version: 6,
+    version: 7,
     base: FALLBACK[0],
     test: 'avengers',
 

@@ -256,7 +256,7 @@
    "name": "MoviesDrive",
    "description": "Hindi dubbed, dual audio and English movies and series in many qualities",
    "lang": "hi",
-   "version": 6,
+   "version": 7,
    "status": "beta",
    "url": "plugins/moviesdrive.js",
    "category": [
@@ -273,7 +273,7 @@
    "name": "Moviesmod",
    "description": "English and Hindi dubbed movies, web series and animated series",
    "lang": "en",
-   "version": 7,
+   "version": 8,
    "status": "beta",
    "url": "plugins/moviesmod.js",
    "category": [
