@@ -373,11 +373,8 @@ const DL = (() => {
 
   BZ.register({
     id: 'moviesdrive',
-    get settings() {
-      return [{ key: 'domain', label: 'Site address', group: 'Connection', title: 'Site address (leave empty to find it automatically)', type: 'text' }];
-    },
     name: 'MoviesDrive',
-    version: 7,
+    version: 8,
     base: FALLBACK[0],
     test: 'avengers',
 

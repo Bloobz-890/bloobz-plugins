@@ -360,11 +360,8 @@ const DL = (() => {
 
   BZ.register({
     id: 'moviesmod',
-    get settings() {
-      return [{ key: 'domain', label: 'Site address', group: 'Connection', title: 'Site address (leave empty to find it automatically)', type: 'text' }];
-    },
     name: 'Moviesmod',
-    version: 8,
+    version: 9,
     base: FALLBACK[0],
     test: 'avengers',
 

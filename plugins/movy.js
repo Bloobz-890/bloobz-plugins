@@ -251,13 +251,6 @@ const DOM = (() => {
         }
       };
     });
-    /* the Site address setting, next to whatever settings the plugin already has */
-    const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
-    const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
-    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
-      const l = [].concat(own()); if (!l.some(x => x && x.key === 'domain')) { l.unshift({ key: 'domain', label: 'Site address', group: 'Connection', title: 'Site address (leave empty to find it automatically)', type: 'text' }); }
-      return l;
-    } });
     return plugin;
   };
   return { wrap, pick, probe, remote };
@@ -266,7 +259,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'movy',
     name: 'Movy',
-    version: 4,
+    version: 5,
     base: 'https://www.racz.to',
     test: 'avengers',
 
