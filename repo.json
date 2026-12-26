@@ -267,22 +267,6 @@
     "anime",
     "drama"
    ]
-  },
-  {
-   "id": "moviesmod",
-   "name": "Moviesmod",
-   "description": "English and Hindi dubbed movies, web series and animated series",
-   "lang": "en",
-   "version": 14,
-   "status": "beta",
-   "url": "plugins/moviesmod.js",
-   "category": [
-    "movies",
-    "series"
-   ],
-   "featured": [
-    "anime"
-   ]
   }
  ]
 }

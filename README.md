@@ -33,7 +33,6 @@ Plugins are added to the table only after a phone test log with every step OK.
 | AnimeStream | v3 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
 | GoTaku | v7 | Anime with hardsub and dub, trending and latest rows (new, untested) |
 | MoviesDrive | v13 | Hindi dubbed, dual audio and English movies and series (new, untested) |
-| Moviesmod | v14 | English and Hindi dubbed movies, web series and animated series (new, untested) |
 
 ## Featured collections
 
