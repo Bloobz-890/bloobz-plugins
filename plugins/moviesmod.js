@@ -222,6 +222,16 @@ const DL = (() => {
     } catch (e) { log('bypass: ' + e.message); return null; }
   };
 
+  /* the current address of a site, from the shared address list kept online */
+  const ADDR = ['https://raw.githubusercontent.com/', 'Saurabh', 'Kaperwan/Utils/refs/heads/main/urls.json'].join('');
+  let addrMem = null;
+  const remoteDomain = async key => {
+    try {
+      if (!addrMem) { const r = await wait(BZ.get(ADDR, { ua: UA }), 7000, { body: '' }); addrMem = JSON.parse(String(r.body || '{}')); }
+      const v = addrMem && addrMem[key];
+      return v && /^https?:/.test(v) ? String(v).replace(/\/+$/, '') : '';
+    } catch (e) { addrMem = {}; return ''; }
+  };
   /* find the address that answers: the one remembered from last time first, then every candidate at once (first good answer wins) */
   const pickDomain = async (key, cands, extraFirst, valid) => {
     const ok = async c => {
@@ -271,7 +281,7 @@ const DL = (() => {
   }));
   const langs = s => ((String(s || '').match(/hindi|english|tamil|telugu|malayalam|kannada|bengali|punjabi|dual audio|multi audio/gi) || []).map(x => x.toLowerCase()).filter((x, i, l) => l.indexOf(x) === i).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' '));
 
-  return { UA, pickDomain, log, wait, tx, q1, qa, origin, hostOf, absU, fetchText, natReq, doc, blocked, hubcloud, gdflix, driveleech, bypass, supports, resolve, probe, toStreams, langs, quality };
+  return { UA, pickDomain, remoteDomain, log, wait, tx, q1, qa, origin, hostOf, absU, fetchText, natReq, doc, blocked, hubcloud, gdflix, driveleech, bypass, supports, resolve, probe, toStreams, langs, quality };
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
@@ -293,6 +303,7 @@ const DL = (() => {
       const v = j.moviesmod || j.moviesmod_url;
       if (v && typeof v === 'string') { first.push(v.replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
+    try { const rd = await DL.remoteDomain('moviesmod'); if (rd) { first.push(rd); DL.log('address list says ' + rd); } } catch (e) { /* none */ }
     ACTIVE = await DL.pickDomain('moviesmod', FALLBACK, first, /post-cards/);
     if (!ACTIVE) { DP = null; throw new Error('Moviesmod has no working address right now (the old addresses now show other pages).'); }
     return ACTIVE;
@@ -334,7 +345,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesmod',
     name: 'Moviesmod',
-    version: 5,
+    version: 6,
     base: FALLBACK[0],
     test: 'avengers',
 
