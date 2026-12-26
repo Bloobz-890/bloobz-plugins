@@ -307,7 +307,7 @@ const DL = (() => {
     if (ACTIVE) { return ACTIVE; }
     /* an address typed in Settings > MoviesDrive > Settings always wins */
     try {
-      let u = String(BZ.pref('moviesdrive', 'domain', '') || '').trim().replace(/\/+$/, '');
+      let u = String(BZ.pref('moviesdrive', 'domain', '') || BZ.pref('moviesdrive', 'server', '') || '').trim().replace(/\/+$/, '');
       if (u) { if (!/^https?:/i.test(u)) { u = 'https://' + u; } log('using the address from Settings: ' + u); ACTIVE = u; return ACTIVE; }
     } catch (e) { /* no setting */ }
     const first = [];
@@ -373,8 +373,9 @@ const DL = (() => {
 
   BZ.register({
     id: 'moviesdrive',
+    get settings() { return [{ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat(FALLBACK.map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }]; },
     name: 'MoviesDrive',
-    version: 8,
+    version: 9,
     base: FALLBACK[0],
     test: 'avengers',
 

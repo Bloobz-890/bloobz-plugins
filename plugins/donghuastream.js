@@ -648,7 +648,7 @@ const DOM = (() => {
   const wrap = (plugin, cfg) => {
     const id = cfg.id;
     const cur = cfg.get || (() => plugin.base), put = cfg.set || (u => { plugin.base = u; });
-    const userAddr = () => { try { let u = clean(BZ.pref(id, 'domain', '')); if (u && !/^https?:/i.test(u)) { u = 'https://' + u; } return u; } catch (e) { return ''; } };
+    const userAddr = () => { try { let u = clean(BZ.pref(id, 'domain', '') || BZ.pref(id, 'server', '')); if (u && !/^https?:/i.test(u)) { u = 'https://' + u; } return u; } catch (e) { return ''; } };
     let ready = null;
     const apply = u => { if (u && u !== cur()) { log('using ' + u); } if (u) { put(u); plugin.base = u; } };
     const ensure = force => {
@@ -679,6 +679,14 @@ const DOM = (() => {
         }
       };
     });
+    /* a Server list (Auto + every known address) next to the app's own typed Site address */
+    const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
+    const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
+    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
+      const l = [].concat(own());
+      if (!l.some(x => x && x.key === 'server')) { l.push({ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat((cfg.domains || []).map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }); }
+      return l;
+    } });
     return plugin;
   };
   return { wrap, pick, probe, remote };
@@ -687,7 +695,7 @@ const DOM = (() => {
 BZ.register(DOM.wrap({
   id: 'donghuastream',
   name: 'Donghua Stream',
-  version: 9,
+  version: 10,
   base: 'https://donghuastream.org',
   test: 'martial universe',
 

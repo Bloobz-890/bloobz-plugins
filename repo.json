@@ -8,7 +8,7 @@
    "name": "Anikoto",
    "description": "Anikoto.cz, SUB and DUB, M3U8",
    "lang": "en",
-   "version": 20,
+   "version": 21,
    "status": "stable",
    "url": "plugins/anikoto.js",
    "category": [
@@ -25,7 +25,7 @@
    "name": "Animexin",
    "description": "Donghua and anime, SUB",
    "lang": "en",
-   "version": 44,
+   "version": 45,
    "status": "beta",
    "url": "plugins/animexin.js",
    "category": [
@@ -43,7 +43,7 @@
    "name": "Donghua Stream",
    "description": "Donghua, multiple subtitles",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/donghuastream.js",
    "category": [
@@ -60,7 +60,7 @@
    "name": "HiAnime",
    "description": "Anime with sub and dub",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/hianime.js",
    "category": [
@@ -139,7 +139,7 @@
    "name": "Animesalt",
    "description": "Hindi-dubbed anime and cartoons (animesalt.cx)",
    "lang": "hi",
-   "version": 10,
+   "version": 11,
    "status": "beta",
    "url": "plugins/animesalt.js",
    "category": [
@@ -154,7 +154,7 @@
    "name": "AniZone",
    "description": "Anime with English subtitles (anizone.to)",
    "lang": "en",
-   "version": 6,
+   "version": 7,
    "status": "beta",
    "url": "plugins/anizone.js",
    "category": [
@@ -166,7 +166,7 @@
    "name": "ReAnime",
    "description": "Anime with sub and dub servers (reanime.to)",
    "lang": "en",
-   "version": 24,
+   "version": 25,
    "status": "beta",
    "url": "plugins/reanime.js",
    "category": [
@@ -204,7 +204,7 @@
    "name": "Movy",
    "description": "Movies and TV shows with audio in many languages",
    "lang": "en",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/movy.js",
    "category": [
@@ -217,7 +217,7 @@
    "name": "Anime World India",
    "description": "Hindi, Tamil and Telugu anime and cartoons with many audio tracks",
    "lang": "hi",
-   "version": 18,
+   "version": 19,
    "status": "beta",
    "url": "plugins/animeworldindia.js",
    "category": [
@@ -232,7 +232,7 @@
    "name": "GoTaku",
    "description": "Anime with sub and dub, many shows and movies",
    "lang": "en",
-   "version": 6,
+   "version": 7,
    "status": "beta",
    "url": "plugins/gotaku.js",
    "category": [
@@ -256,7 +256,7 @@
    "name": "MoviesDrive",
    "description": "Hindi dubbed, dual audio and English movies and series in many qualities",
    "lang": "hi",
-   "version": 8,
+   "version": 9,
    "status": "beta",
    "url": "plugins/moviesdrive.js",
    "category": [
@@ -273,7 +273,7 @@
    "name": "Moviesmod",
    "description": "English and Hindi dubbed movies, web series and animated series",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/moviesmod.js",
    "category": [
