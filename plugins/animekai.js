@@ -36,8 +36,9 @@
         if (r && r.status && !(r.status >= 400 && r.status !== 404)) { return { status: r.status, body: String(r.body || '') }; }
       } catch (e) { /* server next */ }
     }
-    const s = await wait(BZ.get(url, { referer: hd.referer, ua: UA, headers: hd }), o.timeout || 25000, { status: 0, body: '' });
-    return { status: s.status, body: String(s.body || '') };
+    let s = { status: 0, body: '' }, err = '';
+    try { s = await wait(BZ.get(url, { referer: hd.referer, ua: UA, headers: hd }), o.timeout || 25000, { status: 0, body: '' }); } catch (e) { err = e.message; }
+    return { status: s.status || 0, body: String(s.body || ''), err };
   };
   const get = async p => {
     const url = /^https?:/.test(p) ? p : DEF + p;
@@ -292,7 +293,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 2,
+    version: 3,
     base: DEF,
     test: 'naruto',
 
@@ -343,10 +344,22 @@ const DOM = (() => {
       log('servers: ' + jobs.map(j => j.ty + ':' + j.name).join(', '));
       if (!jobs.length) { log('streams shape: ' + html.length + ' chars, server-items=' + qa(d, '.server-items').length); }
       const out = [], seenEmbed = {};
-      await Promise.all(jobs.map(async j => {
+      /* the site refuses a burst of requests, so the server addresses are asked one after another and retried */
+      const embeds = [];
+      for (const j of jobs) {
+        let embed = '', last = '';
+        for (let a = 0; a < 3 && !embed; a++) {
+          if (a) { await new Promise(res => setTimeout(res, 600 * a)); }
+          const rr = await getR(DEF + '/ajax/server?get=' + encodeURIComponent(j.id), { headers: { referer: DEF + epPath, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/plain, */*' }, timeout: 12000 });
+          last = rr.status + (rr.err ? ' ' + rr.err : '');
+          try { const jj = JSON.parse(rr.body); embed = (jj && jj.result && jj.result.url) || ''; } catch (e) { /* retry */ }
+        }
+        if (embed) { embeds.push({ j, embed }); } else { log('  ' + j.ty + ' ' + j.name + ': no embed address (' + last + ')'); }
+        await new Promise(res => setTimeout(res, 150));
+      }
+      log('players: ' + embeds.map(x => x.j.ty + ':' + x.j.name + '=' + hostOf(x.embed)).join(', '));
+      await Promise.all(embeds.map(async ({ j, embed }) => {
         try {
-          const r = await json(DEF + '/ajax/server?get=' + encodeURIComponent(j.id), { referer: DEF + epPath, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/plain, */*' });
-          const embed = r && r.result && r.result.url; if (!embed) { log('  ' + j.ty + ' ' + j.name + ': no embed address'); return; }
           if (seenEmbed[embed]) { return; } seenEmbed[embed] = 1;
           const label = (j.ty === 'dub' ? 'Dub ' : j.ty === 'hsub' ? 'Hardsub ' : 'Sub ') + nm(j.name);
           let got = [];
