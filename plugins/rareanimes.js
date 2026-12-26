@@ -67,6 +67,7 @@
 
   /* ---- episode list of a post ---- */
   const HOSTLINK = /codedew\.com\/(zipper|zipcloud)\/|store\.animetoonhindi\.com\/archives\//;
+  const SOCIAL = /facebook|twitter|telegram|t\.me|whatsapp|youtube|instagram|pinterest|reddit|google\./i;
   const isProse = a => {
     let row = a; while (row.parentElement && !/^(P|LI|H1|H2|H3|H4|H5|H6)$/.test(row.tagName)) { row = row.parentElement; }
     if (!/^(P|LI)$/.test(row.tagName) || tx(row).length <= 80) { return false; }
@@ -287,12 +288,25 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 1,
+    version: 2,
     base: DEF,
     test: 'doraemon',
 
     async home() {
-      const got = await Promise.all(ROWS.map(async r => { try { return { title: r[0], items: cards(await get(rowUrl(r[1], 1))), next: async n => cards(await get(rowUrl(r[1], n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
+      let rowsDef = ROWS.map(r => [r[0], n => rowUrl(r[1], n)]);
+      try {
+        const hp = BZ.html(await get('/'));
+        const seen = {}, found = [];
+        qa(hp, 'a[href*="/category/"]').forEach(a => {
+          const h = absU(a.getAttribute('href')), t = tx(a); if (!h || !t || t.length > 30 || seen[h] || hostOf(h).replace(/^www\./, '') !== hostOf(DEF).replace(/^www\./, '')) { return; }
+          seen[h] = 1; found.push([t, h.replace(/\/+$/, '')]);
+        });
+        log('menu categories: ' + found.slice(0, 14).map(f => f[0] + '=' + path(f[1])).join(', '));
+        if (found.length) { rowsDef = found.slice(0, 10).map(f => [f[0], n => f[1] + '/' + (n > 1 ? 'page/' + n + '/' : '')]); }
+        const hc = cards(await get('/'));
+        if (hc.length) { rowsDef.unshift(['Latest', n => (n > 1 ? '/page/' + n + '/' : '/')]); }
+      } catch (e) { log('home page: ' + e.message); }
+      const got = await Promise.all(rowsDef.map(async r => { try { return { title: r[0], items: cards(await get(r[1](1))), next: async n => cards(await get(r[1](n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
       const rows = got.filter(r => r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       return { rows };
@@ -332,7 +346,14 @@ const DOM = (() => {
         } catch (e) { log('store page: ' + e.message); }
       }
       log('details: ' + title + ', ' + eps.length + ' episodes (' + p.eps.length + ' headed, ' + p.loose.length + ' loose, ' + p.archives.length + ' store pages)');
-      if (!eps.length) { log('details shape: ' + html.length + ' chars, entry-content=' + (q1(d, 'div.entry-content') ? 'yes' : 'no') + ', links=' + qa(d, 'a[href*="codedew.com"]').length); }
+      if (!eps.length) {
+        const hosts = {}; const sample = [];
+        qa(d, 'div.entry-content a[href], article a[href]').forEach(a => { const h = hostOf(absU(a.getAttribute('href'))); if (!h || SOCIAL.test(h)) { return; } hosts[h] = (hosts[h] || 0) + 1; if (sample.length < 8 && h.replace(/^www\./, '') !== hostOf(DEF).replace(/^www\./, '')) { sample.push(tx(a).slice(0, 20) + ' -> ' + absU(a.getAttribute('href')).slice(0, 80)); } });
+        log('details shape: ' + html.length + ' chars, entry-content=' + (q1(d, 'div.entry-content') ? 'yes' : 'no') + ', hosts=' + JSON.stringify(hosts));
+        log('link samples: ' + sample.join(' | '));
+        const cls = []; qa(d, 'div, section, main').forEach(x => { const c = x.getAttribute('class') || ''; if (/content|post|entry|download|episode|link/i.test(c) && cls.length < 12 && cls.indexOf(c) < 0) { cls.push(c); } });
+        log('content classes: ' + cls.join(' | '));
+      }
       return { title, poster, description: plot, genres, episodes: eps };
     },
 
