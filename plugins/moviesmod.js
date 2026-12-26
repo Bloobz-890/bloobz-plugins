@@ -251,7 +251,18 @@ const DL = (() => {
   };
 
   const supports = h => /hubcloud|vcloud|hubcdn|gdflix|gdlink|driveseed|driveleech/i.test(h);
-  const resolve = async url => {
+  /* these file hosts change address often: use the current one from the address list when it differs */
+  const fresh = async url => {
+    try {
+      const h = hostOf(url), key = /hubcloud/.test(h) ? 'hubcloud' : /vcloud/.test(h) ? 'vcloud' : /gdflix|gdlink/.test(h) ? 'gdflix' : '';
+      if (!key) { return url; }
+      const cur = await remoteDomain(key);
+      if (cur && origin(url) !== cur) { log('  ' + key + ' address: ' + hostOf(url) + ' -> ' + hostOf(cur)); return cur + url.slice(origin(url).length); }
+    } catch (e) { /* keep */ }
+    return url;
+  };
+  const resolve = async url0 => {
+    const url = await fresh(url0);
     const h = hostOf(url);
     if (/hubcloud|vcloud|hubcdn/.test(h)) { return hubcloud(url); }
     if (/gdflix|gdlink/.test(h)) { return gdflix(url); }
@@ -285,7 +296,7 @@ const DL = (() => {
 })();
 /*DL-END*/
   const { tx, q1, qa, log, wait, origin, absU, fetchText } = DL;
-  const FALLBACK = ['https://moviesmod.blue'];
+  const FALLBACK = ['https://moviesmod.ceo', 'https://moviesmod.blue'];
   const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
   const SEP = '@@';
   const cleanTitle = s => String(s || '').replace(/^\s*Download\s+/i, '').replace(/\s+/g, ' ').trim();
@@ -345,7 +356,7 @@ const DL = (() => {
   BZ.register({
     id: 'moviesmod',
     name: 'Moviesmod',
-    version: 6,
+    version: 7,
     base: FALLBACK[0],
     test: 'avengers',
 
