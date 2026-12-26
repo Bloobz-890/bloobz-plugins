@@ -208,7 +208,7 @@
   const streambeta = async (id, label) => {
     const r = await getR('https://' + CODEDEW + '/streambeta/?url=' + encodeURIComponent(id));
     const m = r.body.match(/playerSources\s*=\s*(\[[\s\S]*?\])\s*;/);
-    if (!m) { const wb = await viaBrowser('https://' + CODEDEW + '/streambeta/?url=' + encodeURIComponent(id), label); if (wb.length) { return wb; } const i = r.body.search(/source|player|file/i); log('WatchNow page: ' + r.status + ', ' + r.body.length + ' chars, no playerSources; ' + JSON.stringify(r.body.replace(/\s+/g, ' ').slice(Math.max(0, i), Math.max(0, i) + 200))); return []; }
+    if (!m) { const wb = BZ.pref('rareanimes', 'slow', '') === '1' ? await viaBrowser('https://' + CODEDEW + '/streambeta/?url=' + encodeURIComponent(id), label) : []; if (wb.length) { return wb; } const i = r.body.search(/source|player|file/i); log('WatchNow page: ' + r.status + ', ' + r.body.length + ' chars, no playerSources; ' + JSON.stringify(r.body.replace(/\s+/g, ' ').slice(Math.max(0, i), Math.max(0, i) + 200))); return []; }
     let arr = []; try { arr = JSON.parse(m[1]); } catch (e) { log('WatchNow sources not readable: ' + m[1].slice(0, 120)); return []; }
     log('WatchNow sources: ' + m[1].slice(0, 200));
     const out = [];
@@ -655,9 +655,10 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 6,
+    version: 7,
     base: DEF,
     test: 'doraemon',
+    get settings() { return [{ key: 'slow', label: 'More servers', group: 'Content', title: 'More servers', type: 'choice', options: [{ v: '', label: 'Off (fast)' }, { v: '1', label: 'On (slow, opens a hidden browser)' }] }]; },
 
     async home() {
       const same = h => hostOf(h).replace(/^www\./, '') === hostOf(DEF).replace(/^www\./, '');
@@ -743,6 +744,7 @@ const DOM = (() => {
         try {
           const t = await chase(v[1]);
           if (!t) { log('  ' + v[0] + ': no target'); return; }
+          if (t.t === 'browse' && BZ.pref('rareanimes', 'slow', '') !== '1') { log('  ' + v[0] + ': page is built by script, skipped (Settings > More servers is off)'); return; }
           if (t.t === 'browse') { const got0 = await viaBrowser(t.id, v[0]); log('  ' + v[0] + ': browser -> ' + got0.length + ' links'); got0.forEach(x => res.push(x)); return; }
           if (t.t === 'skip') { log('  ' + v[0] + ': ' + t.id + ' is not supported yet'); return; }
           const got = t.t === 'argon' ? await argon(t.id, v[0]) : t.t === 'pixel' ? pixel(t.id, v[0]) : await streambeta(t.id, v[0]);
