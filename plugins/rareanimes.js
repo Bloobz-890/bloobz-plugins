@@ -135,7 +135,7 @@
       if (r.status !== 200) { log('step page answered ' + r.status); return null; }
       const c0 = classify(target); if (c0) { return c0; }
       const m = r.body.match(/data-href="([^"]+)"/);
-      if (!m) { log('step page without a next button'); return null; }
+      if (!m) { log('step page without a next button (' + hostOf(target) + ', ' + r.body.length + ' chars): ' + JSON.stringify(qa(BZ.html(r.body), 'a[href], button, form[action]').slice(0, 6).map(x => tx(x).slice(0, 18) + ' ' + (x.getAttribute('href') || x.getAttribute('action') || '').slice(0, 70)))); return null; }
       target = absU(m[1], target); ref = target;
       const c = classify(target); if (c) { return c; }
       const h = hostOf(target);
@@ -174,8 +174,10 @@
   const pixel = (id, label) => [{ name: label, url: 'https://' + PIXEL + '/api/file/' + id, type: 'mp4', quality: 'Auto', headers: { ua: UA } }];
   const streambeta = async (id, label) => {
     const r = await getR('https://' + CODEDEW + '/streambeta/?url=' + encodeURIComponent(id));
-    const m = r.body.match(/playerSources\s*=\s*(\[[\s\S]*?\])\s*;/); if (!m) { return []; }
-    let arr = []; try { arr = JSON.parse(m[1]); } catch (e) { return []; }
+    const m = r.body.match(/playerSources\s*=\s*(\[[\s\S]*?\])\s*;/);
+    if (!m) { const i = r.body.search(/source|player|file/i); log('WatchNow page: ' + r.status + ', ' + r.body.length + ' chars, no playerSources; ' + JSON.stringify(r.body.replace(/\s+/g, ' ').slice(Math.max(0, i), Math.max(0, i) + 200))); return []; }
+    let arr = []; try { arr = JSON.parse(m[1]); } catch (e) { log('WatchNow sources not readable: ' + m[1].slice(0, 120)); return []; }
+    log('WatchNow sources: ' + m[1].slice(0, 200));
     const out = [];
     arr.forEach((s, i) => { const u = s && (s.stream_url || s.url); if (/^https?:/.test(u || '') && !/mega\./.test(u)) { out.push({ name: label + (arr.length > 1 ? ' ' + (i + 1) : ''), url: u, type: 'mp4', quality: 'Auto', headers: { ua: UA } }); } });
     return out;
@@ -291,7 +293,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 4,
+    version: 5,
     base: DEF,
     test: 'doraemon',
 
@@ -391,6 +393,7 @@ const DOM = (() => {
           const r = await wait(BZ.nat(st.url, { method: 'GET', headers: hh, ua: UA }), 9000, null);
           const body = r ? String(r.body || '') : '';
           log('  playlist check: ' + (r ? r.status : 'no answer') + ', ' + body.length + ' chars, starts ' + JSON.stringify(body.slice(0, 60)));
+          body.split('\n').filter(l => /^#EXT-X-(MEDIA|STREAM-INF)/.test(l)).slice(0, 14).forEach(l => log('    ' + l.slice(0, 150)));
           const seg = (body.split('\n').filter(l => l && l.charAt(0) !== '#')[0] || '').trim();
           if (seg) {
             const su = /^https?:/.test(seg) ? seg : st.url.replace(/[^/]*$/, '') + seg;
