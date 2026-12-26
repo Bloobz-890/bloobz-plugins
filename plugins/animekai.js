@@ -1,0 +1,342 @@
+/* AnimeKai plugin for BlooBZ (animekai.ro, sub and dub anime).
+   BlooBZ (GPL-3.0).
+   Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside AnimeKai. */
+(() => {
+  let DEF = 'https://animekai.ro';
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
+  const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
+  const qa = (d, s) => { try { return [].slice.call(d.querySelectorAll(s)); } catch (e) { return []; } };
+  const wait = (p, ms, d) => Promise.race([p, new Promise(res => setTimeout(() => res(d), ms))]);
+  const LK = 'bz_animekai_log';
+  const log = m => {
+    try { BZ.log(m); } catch (e) { /* ignore */ }
+    try {
+      const d = new Date(), z = n => (n < 10 ? '0' : '') + n;
+      let l = []; try { l = JSON.parse(localStorage.getItem(LK) || '[]'); } catch (e) { l = []; }
+      l.push(z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()) + ' ' + String(m));
+      if (l.length > 150) { l = l.slice(-150); }
+      localStorage.setItem(LK, JSON.stringify(l));
+    } catch (e) { /* storage not available */ }
+  };
+  const readLog = () => { try { const l = JSON.parse(localStorage.getItem(LK) || '[]'); return l.length ? '(newest first)\n' + l.slice().reverse().join('\n') : ''; } catch (e) { return ''; } };
+  const path = u => String(u || '').replace(/^https?:\/\/[^/]+/, '');
+  const absU = u => { u = String(u || '').trim(); if (!u) { return ''; } if (u.indexOf('//') === 0) { return 'https:' + u; } return /^https?:/.test(u) ? u : (u.charAt(0) === '/' ? DEF + u : ''); };
+  const blocked = t => /challenge-platform|Just a moment/i.test(String(t || '').slice(0, 6000));
+  const nm = s => String(s || '').replace(/[|~,^]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  /* one request: the phone first, then the BlooBZ server */
+  const getR = async (url, o) => {
+    o = o || {};
+    const hd = Object.assign({ referer: DEF + '/home' }, o.headers || {});
+    if (typeof BZ.nat === 'function') {
+      try {
+        const r = await wait(BZ.nat(url, { method: 'GET', headers: hd, ua: UA }), o.timeout || 20000, null);
+        if (r && r.status && !(r.status >= 400 && r.status !== 404)) { return { status: r.status, body: String(r.body || '') }; }
+      } catch (e) { /* server next */ }
+    }
+    const s = await wait(BZ.get(url, { referer: hd.referer, ua: UA, headers: hd }), o.timeout || 25000, { status: 0, body: '' });
+    return { status: s.status, body: String(s.body || '') };
+  };
+  const get = async p => {
+    const url = /^https?:/.test(p) ? p : DEF + p;
+    const r = await getR(url);
+    log('GET ' + path(url).slice(0, 70) + ' -> ' + r.status + ', ' + r.body.length + ' chars');
+    if (r.status < 200 || r.status >= 300) { throw new Error('Site answered ' + r.status + (r.status === 403 || r.status === 503 ? ' (blocked by protection page)' : '')); }
+    if (blocked(r.body)) { throw new Error('Site shows a protection page'); }
+    return r.body;
+  };
+  const json = async (url, headers) => { const r = await getR(url, { headers, timeout: 15000 }); try { return JSON.parse(r.body); } catch (e) { return null; } };
+
+  /* ---- lists ---- */
+  const cards = html => {
+    const d = BZ.html(html), out = [], seen = {};
+    qa(d, '.aitem').forEach(a => {
+      const p = q1(a, '.poster'); const href = p && p.getAttribute('href'); const title = tx(q1(a, '.title'));
+      if (!href || !title) { return; }
+      const id = path(href).replace(/^\/anime\//, '/watch/'); if (seen[id]) { return; } seen[id] = 1;
+      const im = q1(a, '.poster img');
+      const sub = tx(q1(a, '.info .sub')), dub = tx(q1(a, '.info .dub'));
+      out.push({ id, title, poster: absU((im && (im.getAttribute('data-src') || im.getAttribute('src'))) || ''), badge: [sub ? 'SUB ' + sub : '', dub ? 'DUB ' + dub : ''].filter(Boolean).join(' ') });
+    });
+    return out;
+  };
+  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Movies', 'term_type%5B%5D=Movie&sort=most-viewed'], ['Currently Airing', 'status%5B%5D=currently-airing&sort=latest-updated']];
+  const rowUrl = (q, n) => '/filter?' + q + '&page=' + n;
+
+  /* ---- signed links of the video hosts ---- */
+  const C = () => BZ.crypto;
+  const b64u = a => C().b64e(a).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const TOKEN_KEY = 'MpCdnT0k3n!9f2K#xQ7vL5mR8wN1pY4s';
+  const signUrl = url => {
+    const m = String(url).match(/\/([a-f0-9]{32})\/([a-f0-9]{32})\//i); if (!m) { return url; }
+    const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 3600;
+    const payload = exp + '|' + m[1].toLowerCase() + '/' + m[2].toLowerCase();
+    const sig = C().hmacSha256(C().utf8(TOKEN_KEY), C().utf8(payload));
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'token=' + b64u(C().utf8(payload)) + '.' + b64u(sig);
+  };
+  const variants = (master, text) => {
+    const base = master.split('?')[0].replace(/[^/]*$/, ''); const out = []; const L = text.split('\n');
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i].trim(); if (l.indexOf('#EXT-X-STREAM-INF:') !== 0) { continue; }
+      const m = l.match(/RESOLUTION=(\d+)x(\d+)/); let j = i + 1;
+      while (j < L.length && (!L[j].trim() || L[j].charAt(0) === '#')) { j++; }
+      if (j < L.length) { const u = L[j].trim(); out.push({ url: /^https?:/.test(u) ? u : base + u, q: m ? parseInt(m[2], 10) : 0 }); i = j; }
+    }
+    return out;
+  };
+  /* a master playlist becomes one stream per quality, each signed */
+  const hlsStreams = async (master, label, referer, subs) => {
+    const hd = { referer, 'User-Agent': UA };
+    const signed = signUrl(master);
+    const r = await getR(signed, { headers: { referer }, timeout: 12000 });
+    const sh = { referer, ua: UA };
+    const vs = /#EXTM3U/.test(r.body) ? variants(master, r.body) : [];
+    log('  playlist ' + r.status + ': ' + vs.length + ' qualities' + (vs.length || /#EXTM3U/.test(r.body) ? '' : ', body ' + JSON.stringify(r.body.slice(0, 60))));
+    if (vs.length) { return vs.sort((a, b) => b.q - a.q).map(v => ({ name: nm(label), url: signUrl(v.url), type: 'hls', quality: v.q ? v.q + 'p' : 'Auto', headers: sh, subs })); }
+    if (/#EXTM3U/.test(r.body)) { return [{ name: nm(label), url: signed, type: 'hls', quality: 'Auto', headers: sh, subs }]; }
+    return [];
+  };
+  const subsOf = root => ((root && root.tracks) || []).filter(t => t && (t.kind === 'captions' || t.kind === 'subtitles') && t.file).map(t => ({ lang: nm(t.label || 'English'), url: t.file }));
+
+  /* MegaVid player: /source lists providers */
+  const megavid = async (embed, label) => {
+    const ref = 'https://megavid.buzz/';
+    const src = async prov => {
+      for (let i = 0; i < 3; i++) {
+        const j = await json(embed.replace(/\/+$/, '') + '/source' + (prov ? '?axsv=' + prov : ''), { referer: DEF + '/', Accept: 'application/json' });
+        if (j && j.status === 'ok' && j.source) { return j; }
+        if (!j || j.status !== 'countdown') { return null; }
+        await new Promise(res => setTimeout(res, 800));
+      }
+      return null;
+    };
+    const first = await src(''); if (!first) { log('  megavid: no source answer'); return []; }
+    const roots = [first];
+    const provs = (first.providers || []).map(p => ({ id: p && p.id, hard: p && p.hard })).filter(p => p.id);
+    (await Promise.all(provs.map(async p => { const r = await src(p.id); if (r) { r.__hard = p.hard; } return r; }))).forEach(r => { if (r) { roots.push(r); } });
+    const seen = {}, out = [];
+    for (const r of roots) {
+      if (!r.source || seen[r.source]) { continue; } seen[r.source] = 1;
+      const pn = String(r.provider || 'default'); const lab = label + ' ' + pn.charAt(0).toUpperCase() + pn.slice(1) + (r.__hard ? ' Hardsub' : '');
+      if (r.type && r.type !== 'hls') { out.push({ name: nm(lab), url: r.source, type: 'mp4', quality: 'Auto', headers: { referer: ref, ua: UA }, subs: subsOf(r) }); continue; }
+      (await hlsStreams(r.source, lab, ref, subsOf(r))).forEach(s => out.push(s));
+    }
+    return out;
+  };
+
+  /* MegaPlay player: getSources gives a plain or coded playlist address */
+  let seeds = null;
+  const decodeEnc = async (enc, base) => {
+    const dec = (k, v) => {
+      try {
+        let b = enc.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) { b += '='; }
+        const key = C().utf8(k).slice(0, 32); while (key.length < 32) { key.push(0); }
+        const iv = C().utf8(v).slice(0, 16); while (iv.length < 16) { iv.push(0); }
+        const m = C().str(C().cbc(C().b64d(b), key, iv, true)).match(/"file"\s*:\s*"([^"]+)"/);
+        return m ? m[1].replace(/\\\//g, '/') : '';
+      } catch (e) { return ''; }
+    };
+    const cand = [];
+    if (!seeds) { try { const js = (await getR(base + '/lib/newclient.min.js', { timeout: 10000 })).body; const m = js.match(/[A-Za-z]\w*="([^"]{16})",[A-Za-z]\w*="([^"]{16})"/); if (m) { seeds = [m[1], m[2]]; } } catch (e) { /* fallback */ } }
+    if (seeds) { cand.push(seeds); }
+    cand.push(['i?LMTAx0Q6,:}50U', "W0;27ToaUpl_P%'c"]);
+    for (const c of cand) { const f = dec(c[0], c[1]); if (f) { return f; } }
+    return '';
+  };
+  const megaplay = async (embed, label, referer) => {
+    const host = (embed.match(/^https?:\/\/([^/]+)/) || [])[1]; if (!host) { return []; }
+    const page = (await getR(embed, { headers: { referer: referer || ('https://' + host + '/') } })).body;
+    const id = (page.match(/data-realid=["'](\d+)/) || page.match(/data-id=["'](\d+)/) || embed.match(/\/stream\/(?:videojs\/)?s-\d+\/(\d+)\//) || [])[1];
+    if (!id) { log('  megaplay: no id on the player page (' + page.length + ' chars)'); return []; }
+    const type = (embed.match(/\/(dub|sub|hsub)(?:[/?#]|$)/) || [])[1] || 'sub';
+    const alt = (page.match(/data-domain=["']([^"']+)["']/) || [])[1];
+    const hosts = [host].concat(alt && alt !== host ? [alt] : []);
+    for (const h of hosts) {
+      const base = 'https://' + h;
+      for (const ep of ['getSourcesNew', 'getSources']) {
+        const j = await json(base + '/stream/' + ep + '?id=' + id + '&type=' + type, { referer: embed, Origin: base, 'X-Requested-With': 'XMLHttpRequest', Accept: '*/*' });
+        if (!j) { continue; }
+        let file = j.sources && (j.sources.file || (j.sources[0] && j.sources[0].file)) || '';
+        if (!file && j.enc) { file = await decodeEnc(String(j.enc), base); }
+        if (!file) { continue; }
+        return hlsStreams(file, label + ' MegaPlay', embed, subsOf(j));
+      }
+    }
+    log('  megaplay: no playlist from ' + hosts.join(', '));
+    return [];
+  };
+
+  /*DOM-START*/
+/* Site address helper shared by the plugins: an address list per site, automatic switching when one stops answering,
+   the Site address setting, and a remembered working address.
+   Use: DOM.wrap(plugin, { id, key, domains: [...], valid: /marker in the real page/, get: () => current, set: u => {...} }) returns the plugin. */
+const DOM = (() => {
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const log = m => { try { BZ.log(String(m)); } catch (e) { /* ignore */ } };
+  const wait = (p, ms, dflt) => Promise.race([p, new Promise(res => setTimeout(() => res(dflt), ms))]);
+  const FIREBASE = ['https://cloud', 'streampluginhelper-default-rtdb.firebaseio.com/.json'].join('');
+  const ADDR = ['https://raw.githubusercontent.com/', 'Saurabh', 'Kaperwan/Utils/refs/heads/main/urls.json'].join('');
+  const clean = u => String(u || '').trim().replace(/\/+$/, '');
+  const lists = {};
+  const remote = async (url, keys) => {
+    try {
+      if (!lists[url]) { lists[url] = wait(BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
+      const j = await lists[url]; const out = [];
+      keys.forEach(k => { const v = j && j[k]; if (v && /^https?:/.test(v)) { out.push(clean(v)); } });
+      return out;
+    } catch (e) { return []; }
+  };
+  const PARK = /domain (is )?for sale|buy this domain|parked|this domain may be for sale|sedo|hugedomains/i;
+  const CHAL = /just a moment|challenge-platform|checking your browser|cf-browser-verification/i;
+  /* 2 = the real site answered, 1 = alive behind a protection page, 0 = nothing useful */
+  const probe = async (c, valid) => {
+    let r = null;
+    try {
+      r = typeof BZ.nat === 'function' ? await wait(BZ.nat(c + '/', { method: 'GET', headers: { referer: c + '/', Accept: 'text/html,*/*' }, ua: UA }), 8000, null) : await wait(BZ.get(c + '/', { ua: UA }), 8000, null);
+    } catch (e) { r = null; }
+    if (!r || !r.status) { log('site ' + c + ' -> no answer'); return 0; }
+    const body = String(r.body || '');
+    if ((r.status === 403 || r.status === 503) && CHAL.test(body)) { log('site ' + c + ' -> protection page'); return 1; }
+    if (r.status < 200 || r.status >= 300) { log('site ' + c + ' -> ' + r.status); return 0; }
+    if (PARK.test(body.slice(0, 4000)) || body.length < 1200) { log('site ' + c + ' -> not the site (' + body.length + ' chars)'); return 0; }
+    if (valid && !valid.test(body)) { log('site ' + c + ' -> a different page'); return 0; }
+    log('site ' + c + ' -> ok');
+    return 2;
+  };
+  const SAVE = 'dom2_';
+  const saved = id => { try { const o = JSON.parse(localStorage.getItem(SAVE + id) || 'null'); return o && o.u ? o : null; } catch (e) { return null; } };
+  const keep = (id, u) => { try { localStorage.setItem(SAVE + id, JSON.stringify({ u, t: Date.now() })); } catch (e) { /* ignore */ } };
+  const forget = id => { try { localStorage.removeItem(SAVE + id); } catch (e) { /* ignore */ } };
+
+  const pick = async (cfg, skip) => {
+    const first = [].concat(await remote(FIREBASE, cfg.keys || [cfg.key]), await remote(ADDR, cfg.keys || [cfg.key]));
+    const list = first.concat(cfg.domains || []).map(clean).filter((c, i, l) => c && l.indexOf(c) === i && c !== skip);
+    if (!list.length) { return ''; }
+    const got = await new Promise(res => {
+      let left = list.length, prot = '';
+      list.forEach(c => { probe(c, cfg.valid).then(v => { if (v === 2) { res(c); } else if (v === 1 && !prot) { prot = c; } }, () => { /* next */ }).then(() => { if (--left === 0) { res(prot); } }); });
+    });
+    return got;
+  };
+
+  const wrap = (plugin, cfg) => {
+    const id = cfg.id;
+    const cur = cfg.get || (() => plugin.base), put = cfg.set || (u => { plugin.base = u; });
+    const userAddr = () => { try { let u = clean(BZ.pref(id, 'domain', '') || BZ.pref(id, 'server', '')); if (u && !/^https?:/i.test(u)) { u = 'https://' + u; } return u; } catch (e) { return ''; } };
+    let ready = null;
+    const apply = u => { if (u && u !== cur()) { log('using ' + u); } if (u) { put(u); plugin.base = u; } };
+    const ensure = force => {
+      const u = userAddr(); if (u) { apply(u); return Promise.resolve(); }
+      if (force) { ready = null; }
+      if (!ready) {
+        ready = (async () => {
+          const s = saved(id);
+          if (s && !force && Date.now() - s.t < 6 * 3600000) { apply(s.u); return; }
+          const w = await pick(cfg, force ? cur() : '');
+          if (w) { apply(w); keep(id, w); } else if (s) { apply(s.u); } else { log('no address answered, keeping ' + cur()); }
+        })().catch(e => { log('address check: ' + e.message); });
+      }
+      return ready;
+    };
+    const retryable = e => /answered (0|5\d\d|403|404|503)|no answer|did not answer|protection|blocked|failed to fetch|http 5|api 5|timeout|network|not the site|returned no/i.test(String((e && e.message) || e));
+    ['home', 'search', 'details', 'streams', 'more'].forEach(m => {
+      const orig = plugin[m]; if (typeof orig !== 'function') { return; }
+      plugin[m] = async function () {
+        const a = arguments;
+        await ensure(false);
+        try { return await orig.apply(this, a); } catch (e) {
+          if (!userAddr() && retryable(e)) {
+            const before = cur(); forget(id); await ensure(true);
+            if (cur() !== before) { log('switched address to ' + cur() + ', trying again'); return orig.apply(this, a); }
+          }
+          throw e;
+        }
+      };
+    });
+    /* a Server list (Auto + every known address) next to the app's own typed Site address */
+    const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
+    const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
+    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
+      const l = [].concat(own());
+      if (!l.some(x => x && x.key === 'server')) { l.push({ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat((cfg.domains || []).map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }); }
+      return l;
+    } });
+    return plugin;
+  };
+  return { wrap, pick, probe, remote };
+})();
+/*DOM-END*/
+  BZ.register(DOM.wrap({
+    id: 'animekai',
+    name: 'AnimeKai',
+    version: 1,
+    base: DEF,
+    test: 'naruto',
+
+    async home() {
+      const got = await Promise.all(ROWS.map(async r => { try { return { title: r[0], items: cards(await get(rowUrl(r[1], 1))), next: async n => cards(await get(rowUrl(r[1], n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
+      const rows = got.filter(r => r.items.length);
+      log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
+      return { rows };
+    },
+
+    async search(qy, page) {
+      if (String(qy).trim().toLowerCase() === 'log') { return [{ id: 'log', title: 'AnimeKai log', poster: '', badge: 'LOG' }]; }
+      const list = cards(await get('/filter?keyword=' + encodeURIComponent(qy) + '&page=' + (Number(page) || 1)));
+      log('search "' + qy + '": ' + list.length + ' results');
+      return list;
+    },
+
+    async details(id) {
+      if (id === 'log') { return { title: 'AnimeKai log', poster: '', description: readLog() || 'The log is empty. Open Home, a search or an episode, then search "log" again.', genres: [], episodes: [] }; }
+      const html = await get(id);
+      const d = BZ.html(html);
+      const t = q1(d, 'h1.title .d-title'); const title = tx(t);
+      const og = q1(d, 'meta[property="og:image"]');
+      const poster = (og && og.getAttribute('content')) || '';
+      const description = tx(q1(d, '.desc .content'));
+      const genres = qa(d, '.detail div a[href*="genres"]').map(tx).filter((g, i, l) => g && l.indexOf(g) === i).slice(0, 8);
+      const eps = [], have = {};
+      qa(d, '.eplist a[data-id]').forEach(a => {
+        const n = a.getAttribute('data-num'); const href = a.getAttribute('href') || '';
+        const sub = a.getAttribute('data-sub') === '1', dub = a.getAttribute('data-dub') === '1';
+        if (!n || !href || have[n] || (!sub && !dub)) { return; } have[n] = 1;
+        const p = a.parentElement; const nameT = (p && p.getAttribute('title')) || '';
+        eps.push({ id: path(href) + '#' + (sub ? 1 : 0) + (dub ? 1 : 0), number: n, title: nameT || 'Episode ' + n });
+      });
+      log('details: ' + title + ', ' + eps.length + ' episodes');
+      if (!title || !eps.length) { log('details shape: ' + html.length + ' chars, d-title=' + (t ? 'yes' : 'no') + ', eplist links=' + qa(d, '.eplist a').length); }
+      return { title, poster, description, genres, episodes: eps };
+    },
+
+    async streams(epId) {
+      const parts = String(epId).split('#'); const epPath = parts[0];
+      const html = await get(epPath); const d = BZ.html(html);
+      const jobs = [];
+      qa(d, '.server-items.type').forEach(sec => {
+        const ty = sec.getAttribute('data-type') || ''; if (['sub', 'hsub', 'dub'].indexOf(ty) < 0) { return; }
+        qa(sec, 'li[data-link-id]').forEach(li => { jobs.push({ ty, id: li.getAttribute('data-link-id'), name: tx(li) || 'Server' }); });
+      });
+      log('servers: ' + jobs.map(j => j.ty + ':' + j.name).join(', '));
+      if (!jobs.length) { log('streams shape: ' + html.length + ' chars, server-items=' + qa(d, '.server-items').length); }
+      const out = [], seenEmbed = {};
+      await Promise.all(jobs.map(async j => {
+        try {
+          const r = await json(DEF + '/ajax/server?get=' + encodeURIComponent(j.id), { referer: DEF + epPath, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/plain, */*' });
+          const embed = r && r.result && r.result.url; if (!embed) { log('  ' + j.ty + ' ' + j.name + ': no embed address'); return; }
+          if (seenEmbed[embed]) { return; } seenEmbed[embed] = 1;
+          const label = (j.ty === 'dub' ? 'Dub ' : j.ty === 'hsub' ? 'Hardsub ' : 'Sub ') + nm(j.name);
+          let got = [];
+          if (/megavid/i.test(embed)) { got = await megavid(embed, label); } else if (/megaplay/i.test(embed)) { got = await megaplay(embed, label, DEF + epPath); } else { log('  ' + j.ty + ' ' + j.name + ': player ' + (embed.match(/^https?:\/\/([^/]+)/) || [])[1] + ' is not supported yet'); }
+          log('  ' + label + ': ' + got.length + ' streams');
+          got.forEach(s => out.push(s));
+        } catch (e) { log('  ' + j.ty + ' ' + j.name + ': ' + e.message); }
+      }));
+      out.sort((a, b) => (/^Sub/.test(a.name) ? 0 : /^Dub/.test(a.name) ? 1 : 2) - (/^Sub/.test(b.name) ? 0 : /^Dub/.test(b.name) ? 1 : 2) || (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
+      log('streams ready: ' + out.length);
+      if (!out.length) { throw new Error('No playable link was found. Search "log" in AnimeKai and send the log.'); }
+      return out;
+    }
+  }, { id: 'animekai', key: 'animekai', domains: ['https://animekai.ro', 'https://animekai.to', 'https://animekai.bz', 'https://animekai.cc'], valid: /aitem/, get: () => DEF, set: u => { DEF = u; } }));
+})();

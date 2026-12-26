@@ -282,6 +282,18 @@
    "featured": [
     "cartoon"
    ]
+  },
+  {
+   "id": "animekai",
+   "name": "AnimeKai",
+   "description": "Sub and dub anime with several servers and subtitles (animekai.ro)",
+   "lang": "en",
+   "version": 1,
+   "status": "beta",
+   "url": "plugins/animekai.js",
+   "category": [
+    "anime"
+   ]
   }
  ]
 }
