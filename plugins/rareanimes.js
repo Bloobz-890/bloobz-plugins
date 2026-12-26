@@ -6,7 +6,9 @@
   let DEF = 'https://www.rareanimes.mov';
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const AL = 'en-US,en;q=0.9';
-  const CODEDEW = 'codedew.com', ARGON = 'argon.razorshell.space', PIXEL = 'pixeldrain.net';
+  let CODEDEW = 'animetoonhindi.com';
+  const isStep = (u, p) => new RegExp('(?:codedew\\.com|animetoonhindi\\.com)' + p).test(u);
+  const ARGON = 'argon.razorshell.space', PIXEL = 'pixeldrain.net';
   const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
   const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
   const qa = (d, s) => { try { return [].slice.call(d.querySelectorAll(s)); } catch (e) { return []; } };
@@ -66,7 +68,7 @@
   const rowUrl = (slug, n) => '/hindi/category/' + slug + '/' + (n > 1 ? 'page/' + n + '/' : '');
 
   /* ---- episode list of a post ---- */
-  const HOSTLINK = /codedew\.com\/(zipper|zipcloud)\/|store\.animetoonhindi\.com\/archives\//;
+  const HOSTLINK = /(?:codedew\.com|animetoonhindi\.com)\/(zipper|zipcloud)\/|store\.animetoonhindi\.com\/archives\//;
   const SOCIAL = /facebook|twitter|telegram|t\.me|whatsapp|youtube|instagram|pinterest|reddit|google\./i;
   const isProse = a => {
     let row = a; while (row.parentElement && !/^(P|LI|H1|H2|H3|H4|H5|H6)$/.test(row.tagName)) { row = row.parentElement; }
@@ -109,17 +111,18 @@
   const classify = u0 => {
     const u = String(u0 || '').replace(/&amp;/g, '&').split('#')[0];
     const qp = k => { const m = u.match(new RegExp('[?&]' + k + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : ''; };
-    if (u.indexOf(CODEDEW + '/multiquality/') >= 0) { const c = qp('url'); return c ? { t: 'argon', id: c } : null; }
+    if (isStep(u, '/multiquality/')) { const c = qp('url'); return c ? { t: 'argon', id: c } : null; }
     if (u.indexOf(ARGON + '/embed/') >= 0) { const c = u.split('/embed/')[1].split('?')[0].split('/')[0]; return c ? { t: 'argon', id: c } : null; }
-    if (u.indexOf(CODEDEW + '/watchbeta/') >= 0) { const c = qp('url'); return c ? { t: 'pixel', id: c } : null; }
+    if (isStep(u, '/watchbeta/')) { const c = qp('url'); return c ? { t: 'pixel', id: c } : null; }
     if (/pixeldrain\.(net|dev)\/u\/|pixeldra\.in\/u\//.test(u)) { const c = u.split('/u/')[1].split('?')[0].split('/')[0]; return c ? { t: 'pixel', id: c } : null; }
-    if (u.indexOf(CODEDEW + '/streambeta/') >= 0) { const c = qp('url'); return c ? { t: 'streambeta', id: c } : null; }
-    if (/hubcloud|gofile\.io|mediafire\.com|mega\.(nz|io)|ziptron|downlead/.test(u) || u.indexOf(CODEDEW + '/zipcloud/') >= 0) { return { t: 'skip', id: hostOf(u) }; }
+    if (isStep(u, '/streambeta/')) { const c = qp('url'); return c ? { t: 'streambeta', id: c } : null; }
+    if (/hubcloud|gofile\.io|mediafire\.com|mega\.(nz|io)|ziptron|downlead/.test(u) || isStep(u, '/zipcloud/')) { return { t: 'skip', id: hostOf(u) }; }
     return null;
   };
   const chase = async url => {
     const first = classify(url); if (first) { return first; }
-    if (url.indexOf(CODEDEW + '/zipper/') < 0) { return null; }
+    if (!isStep(url, '/zipper/')) { return null; }
+    CODEDEW = hostOf(url).replace(/^www\./, '') || CODEDEW;
     let target = url, ref = 'https://' + CODEDEW + '/';
     for (let hop = 0; hop < 8; hop++) {
       const r = await getR(target, { redirect: 'manual', headers: { referer: ref } });
@@ -136,7 +139,7 @@
       target = absU(m[1], target); ref = target;
       const c = classify(target); if (c) { return c; }
       const h = hostOf(target);
-      if (h && h !== CODEDEW && !/razorshell|pixeldra|hubcloud|gofile|mediafire|mega\.|animetoonhindi/.test(h)) { log('step button leads to ' + h + ', skipped'); return null; }
+      if (h && !/codedew|animetoonhindi/.test(h) && !/razorshell|pixeldra|hubcloud|gofile|mediafire|mega\.|animetoonhindi/.test(h)) { log('step button leads to ' + h + ', skipped'); return null; }
     }
     return null;
   };
@@ -288,26 +291,38 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 2,
+    version: 3,
     base: DEF,
     test: 'doraemon',
 
     async home() {
-      let rowsDef = ROWS.map(r => [r[0], n => rowUrl(r[1], n)]);
+      const same = h => hostOf(h).replace(/^www\./, '') === hostOf(DEF).replace(/^www\./, '');
+      const rows = [];
+      const addRow = async (title, urlOf) => {
+        try { const items = cards(await get(urlOf(1))); if (items.length) { rows.push({ title, items, next: async n => cards(await get(urlOf(n))) }); } } catch (e) { log(title + ': ' + e.message); }
+      };
+      let menu = [];
       try {
         const hp = BZ.html(await get('/'));
-        const seen = {}, found = [];
-        qa(hp, 'a[href*="/category/"]').forEach(a => {
-          const h = absU(a.getAttribute('href')), t = tx(a); if (!h || !t || t.length > 30 || seen[h] || hostOf(h).replace(/^www\./, '') !== hostOf(DEF).replace(/^www\./, '')) { return; }
-          seen[h] = 1; found.push([t, h.replace(/\/+$/, '')]);
+        const seen = {};
+        qa(hp, 'nav a[href], .menu a[href], header a[href], #menu a[href]').forEach(a => {
+          const h = absU(a.getAttribute('href')), t = tx(a);
+          if (!h || !t || t.length > 28 || seen[h] || !same(h) || /^https?:\/\/[^/]+\/?$/.test(h) || /#/.test(h)) { return; }
+          seen[h] = 1; menu.push([t, h.replace(/\/+$/, '')]);
         });
-        log('menu categories: ' + found.slice(0, 14).map(f => f[0] + '=' + path(f[1])).join(', '));
-        if (found.length) { rowsDef = found.slice(0, 10).map(f => [f[0], n => f[1] + '/' + (n > 1 ? 'page/' + n + '/' : '')]); }
+        log('menu links: ' + menu.slice(0, 20).map(m => m[0] + '=' + path(m[1])).join(', '));
         const hc = cards(await get('/'));
-        if (hc.length) { rowsDef.unshift(['Latest', n => (n > 1 ? '/page/' + n + '/' : '/')]); }
+        log('front page cards: ' + hc.length);
+        if (hc.length) { rows.push({ title: 'Latest', items: hc, next: async n => cards(await get('/page/' + n + '/')) }); }
       } catch (e) { log('home page: ' + e.message); }
-      const got = await Promise.all(rowsDef.map(async r => { try { return { title: r[0], items: cards(await get(r[1](1))), next: async n => cards(await get(r[1](n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
-      const rows = got.filter(r => r.items.length);
+      menu = menu.filter(m => !/^(home|contact|about|dmca|privacy|request|telegram|join|disclaimer)/i.test(m[0])).slice(0, 8);
+      await Promise.all(menu.map(m => addRow(m[0], n => m[1] + '/' + (n > 1 ? 'page/' + n + '/' : ''))));
+      if (rows.length < 3) {
+        /* the menu gave too little: use searches for the usual channels */
+        for (const r of [['Hindi Dub', 'hindi dub'], ['Cartoon Network', 'cartoon network'], ['Disney XD', 'disney xd'], ['Hungama', 'hungama'], ['Pokemon', 'pokemon'], ['Marvel', 'marvel']]) {
+          await addRow(r[0], n => (n > 1 ? '/page/' + n : '') + '/?s=' + encodeURIComponent(r[1]));
+        }
+      }
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       return { rows };
     },
