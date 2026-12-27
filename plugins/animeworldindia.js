@@ -209,7 +209,15 @@ const DOM = (() => {
       plugin[m] = async function () {
         const a = arguments;
         await ensure(false);
-        try { return await orig.apply(this, a); } catch (e) {
+        try {
+          const got = await orig.apply(this, a);
+          /* every row empty: this address may be a broken copy of the site, so try the next one */
+          if (m === 'home' && got && Array.isArray(got.rows) && !got.rows.length && !userAddr()) {
+            const b0 = cur(); forget(id); await ensure(true);
+            if (cur() !== b0) { log('home had no rows, switched address to ' + cur() + ', trying again'); return await orig.apply(this, a); }
+          }
+          return got;
+        } catch (e) {
           if (!userAddr() && retryable(e)) {
             const before = cur(); forget(id); await ensure(true);
             if (cur() !== before) { log('switched address to ' + cur() + ', trying again'); return orig.apply(this, a); }
@@ -235,7 +243,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 20,
+    version: 21,
     base: DEF,
     test: 'naruto',
 
