@@ -95,7 +95,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 6,
+    version: 7,
     base: DEF,
     test: 'naruto',
 
@@ -195,6 +195,14 @@
           const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; } if (h.cookie) { hh.cookie = h.cookie; }
           return wait(BZ.nat(pl, { method: 'GET', headers: hh, ua: UA }), 10000, null);
         }));
+        log('playlist full address: ' + pl);
+        /* the same address through the BlooBZ server and through the hidden browser, to see who the host accepts */
+        const [sv, br] = await Promise.all([
+          wait(BZ.get(pl, { referer: BASE + '/', ua: UA }), 8000, null).catch(() => null),
+          typeof BZ.browse === 'function' ? wait(BZ.browse(pl, { until: 'load', timeout: 9000, ua: UA }), 10000, null).catch(() => null) : Promise.resolve(null)
+        ]);
+        log('playlist via server: ' + (sv ? sv.status + ', ' + String(sv.body || '').replace(/\s+/g, ' ').slice(0, 80) : 'no answer'));
+        log('playlist via browser: ' + (br ? String(br.html || br.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 100) : 'no answer'));
         res.forEach((a, i) => log('playlist, headers ' + (i + 1) + ': ' + (a ? a.status + ', ' + String(a.body || '').replace(/\s+/g, ' ').slice(0, 140) : 'no answer')));
         const ok = res.findIndex(a => a && a.status === 200 && /^\s*#EXTM3U/.test(String(a.body || '')));
         if (ok >= 0) { ph = sets[ok]; log('using headers ' + (ok + 1)); }
