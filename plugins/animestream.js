@@ -73,8 +73,7 @@
   /* ---- playing: the site's key address does not give the real key. The real key is the 32 character asset id in the playlist path, hex decoded.
      The app's local helper hands the player a playlist with that key written into it. Video pieces come straight from the cdn. ---- */
   const hex2b64 = h => BZ.crypto.b64e(h.match(/../g).map(x => parseInt(x, 16)));
-  const makeEntry = (playlistUrl, mediaId) => {
-    const hdr = { referer: BASE + '/', ua: UA, extra: { Accept: '*/*' } };
+  const makeEntry = (playlistUrl, mediaId, hdr) => {
     const pxs = {}; let routed;
     const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: hdr, playlist: (path, b64) => {
       let text = ''; try { text = BZ.crypto.str(BZ.crypto.b64d(b64)); } catch (e) { return null; }
@@ -96,7 +95,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 4,
+    version: 5,
     base: DEF,
     test: 'naruto',
 
@@ -163,10 +162,10 @@
         if (!v) { return; }
         const loc = S(v, 'locale') || 'en-US', pl = S(v, 'playlist');
         addSubs(v);
-        if (pl && !seenUrl[pl]) { seenUrl[pl] = 1; out.push({ name: clean(lang(loc) + (original ? ' Sub' : ' Dub')), url: makeEntry(pl, mediaId), type: 'hls', quality: 'Auto', headers: hdr, loc, pl }); }
+        if (pl && !seenUrl[pl]) { seenUrl[pl] = 1; out.push({ name: clean(lang(loc) + (original ? ' Sub' : ' Dub')), url: '', type: 'hls', quality: 'Auto', headers: hdr, loc, pl }); }
         (Array.isArray(v.hard_subs) ? v.hard_subs : []).forEach(h => {
           const hl = S(h, 'locale'), hp = S(h, 'playlist'); if (!hl || !hp || seenUrl[hp]) { return; }
-          seenUrl[hp] = 1; out.push({ name: clean(lang(hl) + ' Hardsub'), url: makeEntry(hp, mediaId), type: 'hls', quality: 'Auto', headers: hdr, loc: hl, pl: hp });
+          seenUrl[hp] = 1; out.push({ name: clean(lang(hl) + ' Hardsub'), url: '', type: 'hls', quality: 'Auto', headers: hdr, loc: hl, pl: hp });
         });
       };
       if (media.hls && typeof media.hls === 'object') { add(media.hls, true); }
@@ -174,16 +173,24 @@
       vs.forEach(v => add(v, !!(v && v.original)));
       log('versions: ' + out.length + ', subtitle files: ' + subs.length);
       if (!out.length) { throw new Error('No playable link was found.'); }
-      /* one look at the first playlist: does the cdn answer the phone and the BlooBZ server? (this tells what to do if playing fails) */
+      /* one look at the first playlist with a few header sets, all at once: the first set the cdn accepts is used for every request of the player */
+      const sets = [
+        { referer: BASE + '/', origin: BASE, ua: UA, extra: { Accept: '*/*' } },
+        { referer: BASE + '/', ua: UA, extra: { Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' } },
+        { ua: UA, extra: { Accept: '*/*' } }
+      ];
+      let ph = sets[0];
       try {
         const pl = out[0].pl;
-        const a = await wait(BZ.nat(pl, { method: 'GET', headers: { referer: BASE + '/', accept: '*/*' }, ua: UA }), 10000, null);
-        log('playlist via phone: ' + (a ? a.status : 'no answer') + (a ? ', ' + String(a.body || '').length + ' chars, ' + (/^\s*#EXTM3U/.test(String(a.body || '')) ? 'playlist' : 'not a playlist') : ''));
-        if (!a || a.status !== 200) {
-          const b = await wait(BZ.get(pl, { referer: BASE + '/', ua: UA }), 12000, null);
-          log('playlist via BlooBZ server: ' + (b ? b.status : 'no answer') + (b ? ', ' + String(b.body || '').length + ' chars' : ''));
-        }
+        const res = await Promise.all(sets.map(h => {
+          const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; }
+          return wait(BZ.nat(pl, { method: 'GET', headers: hh, ua: UA }), 10000, null);
+        }));
+        res.forEach((a, i) => log('playlist, headers ' + (i + 1) + ': ' + (a ? a.status + ', ' + String(a.body || '').replace(/\s+/g, ' ').slice(0, 140) : 'no answer')));
+        const ok = res.findIndex(a => a && a.status === 200 && /^\s*#EXTM3U/.test(String(a.body || '')));
+        if (ok >= 0) { ph = sets[ok]; log('using headers ' + (ok + 1)); }
       } catch (e) { log('playlist probe: ' + e.message); }
+      out.forEach(o => { o.url = makeEntry(o.pl, mediaId, ph); o.headers = { referer: ph.referer, origin: ph.origin, ua: UA }; });
       const rank = n => (/^Japanese Sub$/.test(n) ? 0 : /^English /.test(n) ? 1 : /^Hindi /.test(n) ? 2 : 3);
       out.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
       out.forEach(o => { delete o.loc; delete o.pl; if (subs.length) { o.subs = subs; } });
