@@ -92,10 +92,10 @@
     return routed(playlistUrl, true);
   };
 
-  BZ.register({
+  const P = {
     id: 'animestream',
     name: 'AnimeStream',
-    version: 7,
+    version: 8,
     base: DEF,
     test: 'naruto',
 
@@ -151,16 +151,24 @@
     },
 
     async streams(epId) {
+      /* the playlist link is signed for the connection that asked for it: if the host refuses it, ask again (another try often gets a link it accepts) */
+      let last = null;
+      for (let k = 0; k < 4; k++) {
+        const r = await P.streamsOnce(epId, k);
+        if (r.ok) { return r.out; }
+        last = r.out; log('playlist refused, asking again (' + (k + 1) + ')');
+        await wait(new Promise(rs => setTimeout(rs, 500)), 1500, null);
+      }
+      return last;
+    },
+
+    async streamsOnce(epId, attempt) {
       BZ.need('proxy,listmark');
       const kind = String(epId).split('|')[0], cid = String(epId).split('|')[1];
-      const media = await jget('/api/v1/' + (kind === 'movie' ? 'movie' : 'episode') + '/' + enc(cid) + '/media/dash/ja-JP');
-      let cookieStr = '';
-      try {
-        const mr = await wait(BZ.nat(BASE + '/api/v1/' + (kind === 'movie' ? 'movie' : 'episode') + '/' + enc(cid) + '/media/dash/ja-JP', { method: 'GET', headers: apiHdr(), ua: UA }), 8000, null);
-        const hs = (mr && mr.headers) || {}, sc = [].concat(hs['set-cookie'] || hs['Set-Cookie'] || []);
-        cookieStr = sc.map(c => String(c).split(';')[0]).filter(Boolean).join('; ');
-        log('media answer: header names ' + Object.keys(hs).join(',').slice(0, 160) + '; cookies ' + sc.map(c => String(c).split('=')[0]).join(',') + '; json keys ' + Object.keys(media).join(','));
-      } catch (e) { log('media headers: ' + e.message); }
+      const mpath = '/api/v1/' + (kind === 'movie' ? 'movie' : 'episode') + '/' + enc(cid) + '/media/dash/ja-JP';
+      let media = null;
+      try { const mr = await wait(BZ.nat(BASE + mpath, { method: 'GET', headers: apiHdr(), ua: UA }), 8000, null); if (mr) { media = JSON.parse(String(mr.body || '')); } } catch (e) { media = null; }
+      if (!media) { media = await jget(mpath); }
       const mediaId = S(media, 'media_id'); if (!/^[0-9a-f]{32}$/.test(mediaId)) { throw new Error('This episode has no media id.'); }
       const out = [], seenUrl = {}, subSeen = {}, subs = [];
       const hdr = { referer: BASE + '/', ua: UA };
@@ -180,39 +188,29 @@
       vs.forEach(v => add(v, !!(v && v.original)));
       log('versions: ' + out.length + ', subtitle files: ' + subs.length);
       if (!out.length) { throw new Error('No playable link was found.'); }
-      /* one look at the first playlist with a few header sets, all at once: the first set the cdn accepts is used for every request of the player */
+      /* one look at the first playlist: does the host accept it? (two header sets at once; the first accepted set is used for the player) */
       const sets = [
         { referer: BASE + '/', origin: BASE, ua: UA, extra: { Accept: '*/*' } },
-        { referer: BASE + '/', ua: UA, extra: { Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' } },
-        { ua: UA, extra: { Accept: '*/*' } }
+        { referer: BASE + '/', ua: UA, extra: { Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' } }
       ];
-      if (cookieStr) { sets.forEach(h => { h.cookie = cookieStr; }); }
-      let ph = sets[0];
+      let ph = sets[0], okFlag = true;
       try {
         const pl = out[0].pl;
-        try { const U = new URL(pl); log('playlist address: ' + U.host + U.pathname.replace(/[0-9a-f]{32}/g, '<id>').slice(0, 80) + (U.search ? ' ?' + U.search.slice(1).split('&').map(x => x.split('=')[0]).join('&') : '')); } catch (e) { /* ignore */ }
         const res = await Promise.all(sets.map(h => {
-          const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; } if (h.cookie) { hh.cookie = h.cookie; }
-          return wait(BZ.nat(pl, { method: 'GET', headers: hh, ua: UA }), 10000, null);
+          const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; }
+          return wait(BZ.nat(pl, { method: 'GET', headers: hh, ua: UA }), 8000, null);
         }));
-        log('playlist full address: ' + pl);
-        /* the same address through the BlooBZ server and through the hidden browser, to see who the host accepts */
-        const [sv, br] = await Promise.all([
-          wait(BZ.get(pl, { referer: BASE + '/', ua: UA }), 8000, null).catch(() => null),
-          typeof BZ.browse === 'function' ? wait(BZ.browse(pl, { until: 'load', timeout: 9000, ua: UA }), 10000, null).catch(() => null) : Promise.resolve(null)
-        ]);
-        log('playlist via server: ' + (sv ? sv.status + ', ' + String(sv.body || '').replace(/\s+/g, ' ').slice(0, 80) : 'no answer'));
-        log('playlist via browser: ' + (br ? String(br.html || br.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 100) : 'no answer'));
-        res.forEach((a, i) => log('playlist, headers ' + (i + 1) + ': ' + (a ? a.status + ', ' + String(a.body || '').replace(/\s+/g, ' ').slice(0, 140) : 'no answer')));
         const ok = res.findIndex(a => a && a.status === 200 && /^\s*#EXTM3U/.test(String(a.body || '')));
-        if (ok >= 0) { ph = sets[ok]; log('using headers ' + (ok + 1)); }
+        log('playlist check ' + (attempt + 1) + ': ' + (ok >= 0 ? 'accepted' : 'refused ' + res.map(a => a ? a.status : 'no answer').join('/')));
+        if (ok >= 0) { ph = sets[ok]; } else if (res.some(a => a && a.status === 403)) { okFlag = false; }
       } catch (e) { log('playlist probe: ' + e.message); }
       out.forEach(o => { o.url = makeEntry(o.pl, mediaId, ph); o.headers = { referer: ph.referer, origin: ph.origin, ua: UA }; });
       const rank = n => (/^Japanese Sub$/.test(n) ? 0 : /^English /.test(n) ? 1 : /^Hindi /.test(n) ? 2 : 3);
       out.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
       out.forEach(o => { delete o.loc; delete o.pl; if (subs.length) { o.subs = subs; } });
       log('streams ready: ' + out.length);
-      return out;
+      return { ok: okFlag, out };
     }
-  });
+  };
+  BZ.register(P);
 })();
