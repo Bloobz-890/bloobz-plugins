@@ -100,6 +100,14 @@
       if (/#EXTM3U/.test(again.body)) { r = again; }
       else { const plain = await getR(master, { headers: { referer }, timeout: 12000 }); if (/#EXTM3U/.test(plain.body)) { r = plain; log('  works without the token'); } }
     }
+    if (!/#EXTM3U/.test(r.body)) {
+      /* the video host may be unreachable from this network: the same files are also served from other addresses */
+      const U0 = new URL(master), p0 = U0.pathname + U0.search, p1 = p0.replace(/^\/anime(?=\/)/, '');
+      const alts = [['https://megap.norami.top', p1], ['https://megap.norami.top', p0], ['https://cdn.imgnex.top', '/anime' + p1]].filter(a => a[0] !== U0.origin);
+      const tried = await Promise.all(alts.map(async a => { const u = signUrl(a[0] + a[1]); const x = await getR(u, { headers: { referer }, timeout: 10000 }); log('  other host ' + hostOf(a[0]) + ' ' + a[1].slice(0, 12) + ': ' + x.status + (x.err ? ' ' + x.err : '')); return { u, x, m: a[0] + a[1] }; }));
+      const ok = tried.filter(t => /#EXTM3U/.test(t.x.body))[0];
+      if (ok) { r = ok.x; master = ok.m; log('  using ' + hostOf(master)); }
+    }
     const vs = /#EXTM3U/.test(r.body) ? variants(master, r.body) : [];
     log('  playlist ' + r.status + ': ' + vs.length + ' qualities' + (vs.length || /#EXTM3U/.test(r.body) ? '' : ', body ' + JSON.stringify(r.body.slice(0, 60))));
     if (vs.length) { return vs.sort((a, b) => b.q - a.q).map(v => ({ name: nm(label), url: signUrl(v.url), type: 'hls', quality: v.q ? v.q + 'p' : 'Auto', headers: sh, subs })); }
@@ -318,7 +326,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 5,
+    version: 6,
     base: DEF,
     test: 'naruto',
 

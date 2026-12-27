@@ -288,7 +288,7 @@
    "name": "AnimeKai",
    "description": "Sub and dub anime with several servers and subtitles (animekai.ro)",
    "lang": "en",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/animekai.js",
    "category": [
