@@ -63,8 +63,20 @@
     });
     return out;
   };
-  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Movies', 'term_type%5B%5D=Movie&sort=most-viewed'], ['Currently Airing', 'status%5B%5D=currently-airing&sort=latest-updated']];
-  const rowUrl = (q, n) => '/filter?' + q + '&page=' + n;
+  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Movies', 'term_type%5B%5D=Movie&sort=most-viewed'], ['Currently Airing', 'status%5B%5D=currently-airing&sort=latest-updated'], ['Donghua', 'country%5B%5D=china&sort=latest-updated']];
+  /* the list page is /filter on some addresses and /browse on others: use whichever gives cards, and remember it */
+  let LP = ['/filter', '/browse'];
+  const listCards = async (q, n) => {
+    let last = [];
+    for (let i = 0; i < LP.length; i++) {
+      try {
+        const c = cards(await get(LP[i] + '?' + q + '&page=' + n));
+        if (c.length) { if (i) { LP = [LP[i], LP[0]]; log('list page is ' + LP[0]); } return c; }
+        last = c;
+      } catch (e) { if (i === LP.length - 1) { throw e; } }
+    }
+    return last;
+  };
 
   /* ---- signed links of the video hosts ---- */
   const C = () => BZ.crypto;
@@ -326,12 +338,12 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 6,
+    version: 7,
     base: DEF,
     test: 'naruto',
 
     async home() {
-      const got = await Promise.all(ROWS.map(async r => { try { return { title: r[0], items: cards(await get(rowUrl(r[1], 1))), next: async n => cards(await get(rowUrl(r[1], n))) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
+      const got = await Promise.all(ROWS.map(async r => { try { return { title: r[0], items: await listCards(r[1], 1), next: async n => listCards(r[1], n) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
       const rows = got.filter(r => r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       return { rows };
@@ -339,7 +351,7 @@ const DOM = (() => {
 
     async search(qy, page) {
       if (String(qy).trim().toLowerCase() === 'log') { return [{ id: 'log', title: 'AnimeKai log', poster: '', badge: 'LOG' }]; }
-      const list = cards(await get('/filter?keyword=' + encodeURIComponent(qy) + '&page=' + (Number(page) || 1)));
+      const list = await listCards('keyword=' + encodeURIComponent(qy), Number(page) || 1);
       log('search "' + qy + '": ' + list.length + ' results');
       return list;
     },
@@ -406,5 +418,5 @@ const DOM = (() => {
       if (!out.length) { throw new Error('No playable link was found. Search "log" in AnimeKai and send the log.'); }
       return out;
     }
-  }, { id: 'animekai', key: 'animekai', domains: ['https://animekai.ro', 'https://animekai.to', 'https://animekai.bz', 'https://animekai.cc'], valid: /aitem/, get: () => DEF, set: u => { DEF = u; } }));
+  }, { id: 'animekai', key: 'animekai', domains: ['https://animekai.ro', 'https://animekai.to', 'https://animekai.bz', 'https://animekai.cc', 'https://animekai.be'], valid: /aitem/, get: () => DEF, set: u => { DEF = u; } }));
 })();
