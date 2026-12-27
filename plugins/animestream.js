@@ -75,7 +75,7 @@
   const hex2b64 = h => BZ.crypto.b64e(h.match(/../g).map(x => parseInt(x, 16)));
   const makeEntry = (playlistUrl, mediaId, hdr) => {
     const pxs = {}; let routed;
-    const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: hdr, playlist: (path, b64) => {
+    const proxyFor = origin => pxs[origin] || (pxs[origin] = BZ.proxy.create({ base: origin + '/', headers: hdr, cookie: hdr.cookie || '', playlist: (path, b64) => {
       let text = ''; try { text = BZ.crypto.str(BZ.crypto.b64d(b64)); } catch (e) { return null; }
       if (!/^\s*#EXTM3U/.test(text.replace(/^\uFEFF/, ''))) { return null; }
       const from = origin + '/' + path;
@@ -95,7 +95,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 5,
+    version: 6,
     base: DEF,
     test: 'naruto',
 
@@ -154,6 +154,13 @@
       BZ.need('proxy,listmark');
       const kind = String(epId).split('|')[0], cid = String(epId).split('|')[1];
       const media = await jget('/api/v1/' + (kind === 'movie' ? 'movie' : 'episode') + '/' + enc(cid) + '/media/dash/ja-JP');
+      let cookieStr = '';
+      try {
+        const mr = await wait(BZ.nat(BASE + '/api/v1/' + (kind === 'movie' ? 'movie' : 'episode') + '/' + enc(cid) + '/media/dash/ja-JP', { method: 'GET', headers: apiHdr(), ua: UA }), 8000, null);
+        const hs = (mr && mr.headers) || {}, sc = [].concat(hs['set-cookie'] || hs['Set-Cookie'] || []);
+        cookieStr = sc.map(c => String(c).split(';')[0]).filter(Boolean).join('; ');
+        log('media answer: header names ' + Object.keys(hs).join(',').slice(0, 160) + '; cookies ' + sc.map(c => String(c).split('=')[0]).join(',') + '; json keys ' + Object.keys(media).join(','));
+      } catch (e) { log('media headers: ' + e.message); }
       const mediaId = S(media, 'media_id'); if (!/^[0-9a-f]{32}$/.test(mediaId)) { throw new Error('This episode has no media id.'); }
       const out = [], seenUrl = {}, subSeen = {}, subs = [];
       const hdr = { referer: BASE + '/', ua: UA };
@@ -179,11 +186,13 @@
         { referer: BASE + '/', ua: UA, extra: { Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' } },
         { ua: UA, extra: { Accept: '*/*' } }
       ];
+      if (cookieStr) { sets.forEach(h => { h.cookie = cookieStr; }); }
       let ph = sets[0];
       try {
         const pl = out[0].pl;
+        try { const U = new URL(pl); log('playlist address: ' + U.host + U.pathname.replace(/[0-9a-f]{32}/g, '<id>').slice(0, 80) + (U.search ? ' ?' + U.search.slice(1).split('&').map(x => x.split('=')[0]).join('&') : '')); } catch (e) { /* ignore */ }
         const res = await Promise.all(sets.map(h => {
-          const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; }
+          const hh = Object.assign({}, h.extra); if (h.referer) { hh.referer = h.referer; } if (h.origin) { hh.origin = h.origin; } if (h.cookie) { hh.cookie = h.cookie; }
           return wait(BZ.nat(pl, { method: 'GET', headers: hh, ua: UA }), 10000, null);
         }));
         res.forEach((a, i) => log('playlist, headers ' + (i + 1) + ': ' + (a ? a.status + ', ' + String(a.body || '').replace(/\s+/g, ' ').slice(0, 140) : 'no answer')));
