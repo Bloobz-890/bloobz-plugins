@@ -24,7 +24,7 @@ Plugins are added to the table only after a phone test log with every step OK.
 | MovieBox | v25 | Moved here from the old plugin list, unchanged. Movies and series with Hindi and English dubs |
 | KissKH | v10 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
 | Animesalt | v14 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
-| Rare Toons India | v11 | Hindi-dubbed cartoons and anime (home rows, search, episodes; PixelDrain and MultiQuality streams) |
+| Rare Toons India | v12 | Hindi-dubbed cartoons and anime (home rows, search, episodes; PixelDrain and MultiQuality streams) |
 | AnimeKai | v13 | Sub and dub anime, several servers and subtitles |
 | AniZone | v10 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
 | ReAnime | v28 | Plays the FlixCloud download files (sub and dub, hardsub) natively |

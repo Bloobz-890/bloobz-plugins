@@ -3,7 +3,7 @@
    First version: home rows, search, details, and streams from PixelDrain and MultiQuality links.
    Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside Rare Toons India. */
 (() => {
-  let DEF = 'https://www.rareanimes.mov';
+  let DEF = 'https://www.rareanimes.click';
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const AL = 'en-US,en;q=0.9';
   let CODEDEW = 'animetoonhindi.com';
@@ -28,7 +28,7 @@
   const path = u => String(u || '').replace(/^https?:\/\/[^/]+/, '');
   const hostOf = u => { const m = String(u || '').match(/^https?:\/\/([^/?#]+)/i); return m ? m[1].toLowerCase() : ''; };
   const absU = (u, base) => { u = String(u || '').trim().replace(/&amp;/g, '&'); if (!u) { return ''; } if (u.indexOf('//') === 0) { return 'https:' + u; } if (/^https?:/.test(u)) { return u; } if (u.charAt(0) === '/') { return (base ? base.replace(/^(https?:\/\/[^/]+).*$/, '$1') : DEF) + u; } return ''; };
-  const img = e => { const s = e && (e.getAttribute('data-src') || e.getAttribute('src')) || ''; return s.indexOf('//') === 0 ? 'https:' + s : (/^https?:/.test(s) ? s : ''); };
+  const img = e => { const s = e && (e.getAttribute('data-src') || e.getAttribute('data-lazy-src') || e.getAttribute('src')) || ''; return s.indexOf('//') === 0 ? 'https:' + s : (/^https?:/.test(s) ? s : (s.charAt(0) === '/' ? DEF + s : '')); };
   const hdr = (r, k) => { const h = (r && r.headers) || {}; k = k.toLowerCase(); for (const n in h) { if (n.toLowerCase() === k) { const v = h[n]; return String(Array.isArray(v) ? v[0] : v || '').trim(); } } return ''; };
   const blocked = t => /challenge-platform|Just a moment/i.test(String(t || '').slice(0, 6000));
 
@@ -63,11 +63,29 @@
       out.push({ id, title, poster: img(q1(a, 'img')), badge: '' });
     });
     if (!out.length) {
-      /* the page is not built from article blocks (the layout changed): take every picture link outside the menus */
+      /* the page is not built from article blocks (the layout changed): find the biggest repeated block of picture links, the results grid */
       qa(d, 'nav, footer, .menu, #menu, header nav').forEach(e => { try { e.remove(); } catch (x) { /* ignore */ } });
-      const alt = widgetCards(d.body || d);
-      if (alt.length) { log('layout without article blocks, ' + alt.length + ' picture links used'); }
-      return alt;
+      const sig = el => el ? el.tagName + '.' + String(el.className || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+      const groups = {}, host = hostOf(DEF).replace(/^www\./, '');
+      qa(d, 'a[href]').forEach(a => {
+        const href = absU(a.getAttribute('href')); if (!href || hostOf(href).replace(/^www\./, '') !== host) { return; }
+        const id0 = path(href); if (id0.length < 6 || /\/(category|tag|page|author)\/|#|\?/.test(id0)) { return; }
+        let el = a, hop = 0;
+        while (el && el.parentElement && hop < 4) {
+          if (q1(el, 'img') && qa(el, 'a[href]').length <= 3) { const k = sig(el.parentElement) + '>' + sig(el); (groups[k] = groups[k] || []).push({ a, el }); }
+          el = el.parentElement; hop++;
+        }
+      });
+      let best = null; Object.keys(groups).forEach(k => { if (!best || groups[k].length > groups[best].length) { best = k; } });
+      if (best && groups[best].length >= 4) {
+        groups[best].forEach(({ a, el }) => {
+          const href = absU(a.getAttribute('href')), id = path(href); if (seen[id]) { return; }
+          const im = q1(el, 'img');
+          const title = (tx(q1(el, 'h1, h2, h3, h4, .entry-title, .title')) || a.getAttribute('title') || (im && im.getAttribute('alt')) || tx(a)).trim(); if (!title) { return; }
+          seen[id] = 1; out.push({ id, title, poster: img(im), badge: '' });
+        });
+        log('layout without article blocks, ' + out.length + ' cards from ' + best.slice(0, 60));
+      }
     }
     return out;
   };
@@ -722,7 +740,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 11,
+    version: 12,
     base: DEF,
     test: 'doraemon',
     get settings() { return [{ key: 'slow', label: 'More servers', group: 'Content', title: 'More servers', type: 'choice', options: [{ v: '', label: 'Off (fast)' }, { v: '1', label: 'On (slow, opens a hidden browser)' }] }]; },
@@ -853,5 +871,5 @@ const DOM = (() => {
       if (!ok.length) { throw new Error('No playable link was found for this episode. Search "log" in Rare Toons India and send the log.'); }
       return ok;
     }
-  }, { id: 'rareanimes', key: 'rareanimes', domains: ['https://www.rareanimes.mov'], valid: /entry-title/, get: () => DEF, set: u => { DEF = u; } }));
+  }, { id: 'rareanimes', key: 'rareanimes', domains: ['https://www.rareanimes.click', 'https://www.rareanimes.mov'], valid: /entry-title/, get: () => DEF, set: u => { DEF = u; } }));
 })();
