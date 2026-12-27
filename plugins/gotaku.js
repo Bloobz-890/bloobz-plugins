@@ -23,7 +23,7 @@
     if (1) { return SITE; }
     if (Date.now() - checked < 600000) { return SITE; }
     checked = Date.now();
-    try { const r = await wait(BZ.get(FIREBASE, { ua: WIN }), 6000, { body: '' }); const v = JSON.parse(String(r.body || '{}')).gotaku; if (v && /^https?:/.test(v)) { SITE = String(v).replace(/\/+$/, ''); } } catch (e) { /* default */ }
+    try { const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: WIN }) : BZ.get(FIREBASE, { ua: WIN })), 6000, { body: '' }); const v = JSON.parse(String(r.body || '{}')).gotaku; if (v && /^https?:/.test(v)) { SITE = String(v).replace(/\/+$/, ''); } } catch (e) { /* default */ }
     return SITE;
   };
   const siteHdr = extra => Object.assign({ referer: SITE + '/', accept: 'application/json' }, BROWSER, { 'Sec-Fetch-Site': 'same-origin' }, extra || {});
@@ -297,7 +297,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'gotaku',
     name: 'GoTaku',
-    version: 11,
+    version: 12,
     base: SITE0,
     test: 'naruto',
 

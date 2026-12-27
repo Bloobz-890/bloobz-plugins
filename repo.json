@@ -178,7 +178,7 @@
    "name": "TheMoviesFlix",
    "description": "Hindi and English movies and series, Netflix, Prime and more",
    "lang": "en",
-   "version": 12,
+   "version": 13,
    "status": "beta",
    "url": "plugins/themoviesflix.js",
    "category": [
@@ -191,7 +191,7 @@
    "name": "HiCine",
    "description": "Bollywood and Hollywood movies, web series and anime in dual audio",
    "lang": "hi",
-   "version": 7,
+   "version": 8,
    "status": "beta",
    "url": "plugins/hicine.js",
    "category": [
@@ -204,7 +204,7 @@
    "name": "Movy",
    "description": "Movies and TV shows with audio in many languages",
    "lang": "en",
-   "version": 10,
+   "version": 11,
    "status": "beta",
    "url": "plugins/movy.js",
    "category": [
@@ -217,7 +217,7 @@
    "name": "Anime World India",
    "description": "Hindi, Tamil and Telugu anime and cartoons with many audio tracks",
    "lang": "hi",
-   "version": 23,
+   "version": 24,
    "status": "beta",
    "url": "plugins/animeworldindia.js",
    "category": [
@@ -232,7 +232,7 @@
    "name": "GoTaku",
    "description": "Anime with sub and dub, many shows and movies",
    "lang": "en",
-   "version": 11,
+   "version": 12,
    "status": "beta",
    "url": "plugins/gotaku.js",
    "category": [
@@ -244,7 +244,7 @@
    "name": "AnimeStream",
    "description": "Anime in many languages with Sub, Dub, Hardsub and subtitle files",
    "lang": "en",
-   "version": 3,
+   "version": 4,
    "status": "beta",
    "url": "plugins/animestream.js",
    "category": [
@@ -256,7 +256,7 @@
    "name": "MoviesDrive",
    "description": "Hindi dubbed, dual audio and English movies and series in many qualities",
    "lang": "hi",
-   "version": 17,
+   "version": 18,
    "status": "beta",
    "url": "plugins/moviesdrive.js",
    "category": [

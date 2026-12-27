@@ -30,7 +30,7 @@
     if (Date.now() - mainAt < 600000) { return; }
     mainAt = Date.now();
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: UA }) : BZ.get(FIREBASE, { ua: UA })), 6000, { body: '' });
       const v = JSON.parse(String(r.body || '{}')).movy;
       if (v && /^https:\/\//.test(v)) { MAIN = String(v).replace(/\/+$/, ''); }
     } catch (e) { /* keep the default */ }
@@ -323,7 +323,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'movy',
     name: 'Movy',
-    version: 10,
+    version: 11,
     base: 'https://www.racz.to',
     test: 'avengers',
 

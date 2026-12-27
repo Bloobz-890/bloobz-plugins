@@ -23,7 +23,7 @@
     checked = Date.now();
     const c = [];
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: UA }) : BZ.get(FIREBASE, { ua: UA })), 6000, { body: '' });
       const v = JSON.parse(String(r.body || '{}')).hicine;
       if (v && /^https?:/.test(v)) { c.push(String(v).replace(/\/+$/, '')); }
     } catch (e) { /* no helper */ }
@@ -218,7 +218,7 @@ const DOM = (() => {
   BZ.register(DOM.sections({
     id: 'hicine',
     name: 'HiCine',
-    version: 7,
+    version: 8,
     base: APIS[0],
     test: 'avengers',
 

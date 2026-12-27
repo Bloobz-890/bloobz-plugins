@@ -20,7 +20,7 @@
     if (1) { return; }
     if (Date.now() - baseAt < 600000) { return; } baseAt = Date.now();
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: UA }) : BZ.get(FIREBASE, { ua: UA })), 6000, { body: '' });
       const v = JSON.parse(String(r.body || '{}')).animeworldindia;
       if (v && /^https?:/.test(v) && v.indexOf('animeworld') >= 0) { BASE = String(v).replace(/\/+$/, ''); }
     } catch (e) { /* keep the default */ }
@@ -250,7 +250,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animeworldindia',
     name: 'Anime World India',
-    version: 23,
+    version: 24,
     base: DEF,
     test: 'naruto',
 

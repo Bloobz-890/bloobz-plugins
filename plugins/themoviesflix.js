@@ -68,7 +68,7 @@
     if (ACTIVE) { return ACTIVE; }
     const cands = [];
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: UA }) : BZ.get(FIREBASE, { ua: UA })), 6000, { body: '' });
       const j = JSON.parse(String(r.body || '{}'));
       const v = j.themoviesflix || j.themoviesflix_url || j.themoviesflix_domain;
       if (v && typeof v === 'string') { cands.push(v.replace(/\/+$/, '')); }
@@ -545,7 +545,7 @@ const DOM = (() => {
   BZ.register(DOM.sections({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 12,
+    version: 13,
     base: FALLBACK[0],
     test: 'avengers',
 

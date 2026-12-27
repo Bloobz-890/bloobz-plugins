@@ -28,13 +28,13 @@ Plugins are added to the table only after a phone test log with every step OK.
 | AnimeKai | v14 | Sub and dub anime, several servers and subtitles |
 | AniZone | v11 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
 | ReAnime | v29 | Plays the FlixCloud download files (sub and dub, hardsub) natively |
-| TheMoviesFlix | v12 | Hindi and English movies and series from the download pages (new, untested) |
-| HiCine | v7 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
-| Movy | v10 | Movies and TV shows with audio in many languages, many servers (new, untested) |
-| Anime World India | v23 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
-| AnimeStream | v3 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
-| GoTaku | v11 | Anime with hardsub and dub, trending and latest rows (new, untested) |
-| MoviesDrive | v17 | Hindi dubbed, dual audio and English movies and series (new, untested) |
+| TheMoviesFlix | v13 | Hindi and English movies and series from the download pages (new, untested) |
+| HiCine | v8 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
+| Movy | v11 | Movies and TV shows with audio in many languages, many servers (new, untested) |
+| Anime World India | v24 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
+| AnimeStream | v4 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
+| GoTaku | v12 | Anime with hardsub and dub, trending and latest rows (new, untested) |
+| MoviesDrive | v18 | Hindi dubbed, dual audio and English movies and series (new, untested) |
 
 ## Featured collections
 

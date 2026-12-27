@@ -14,7 +14,7 @@
   const refreshBase = async () => {
     if (Date.now() - baseAt < 600000) { return; } baseAt = Date.now();
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: UA }) : BZ.get(FIREBASE, { ua: UA })), 6000, { body: '' });
       const v = JSON.parse(String(r.body || '{}')).animestream;
       if (v && /^https?:/.test(v) && v.indexOf('uniquestream') >= 0) { BASE = String(v).replace(/\/+$/, ''); }
     } catch (e) { /* keep the default */ }
@@ -96,7 +96,7 @@
   BZ.register({
     id: 'animestream',
     name: 'AnimeStream',
-    version: 3,
+    version: 4,
     base: DEF,
     test: 'naruto',
 

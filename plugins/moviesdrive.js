@@ -348,7 +348,7 @@ const DL = (() => {
     } catch (e) { /* no setting */ }
     const first = [];
     try {
-      const r = await wait(BZ.get(FIREBASE, { ua: DL.UA }), 6000, { body: '' });
+      const r = await wait((typeof BZ.nat === 'function' ? BZ.nat(FIREBASE, { method: 'GET', headers: {}, ua: DL.UA }) : BZ.get(FIREBASE, { ua: DL.UA })), 6000, { body: '' });
       const j = JSON.parse(String(r.body || '{}'));
       const v = j.moviesdrive || j.moviesdrive_url;
       if (v && typeof v === 'string') { first.push(v.replace(/\/+$/, '')); }
@@ -567,7 +567,7 @@ const DOM = (() => {
     id: 'moviesdrive',
     get settings() { return [{ key: 'server', label: 'Server', group: 'Connection', title: 'Server', type: 'choice', options: [{ v: '', label: 'Auto (try every address)' }].concat(FALLBACK.map(d => ({ v: d, label: d.replace(/^https?:\/\//, '') }))) }]; },
     name: 'MoviesDrive',
-    version: 17,
+    version: 18,
     base: FALLBACK[0],
     test: 'avengers',
 
