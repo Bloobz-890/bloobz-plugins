@@ -64,6 +64,36 @@
     return out;
   };
   const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Movies', 'term_type%5B%5D=Movie&sort=most-viewed'], ['Currently Airing', 'status%5B%5D=currently-airing&sort=latest-updated'], ['Donghua', 'country%5B%5D=china&sort=latest-updated']];
+  /* more rows: the filter values are read from the site's own filter page (label -> name=value), with a guess when that fails */
+  const MORE = [
+    ['Trending', 'Trending', 'sort=trending', 1], ['Most Followed', 'Most followed', 'sort=most-followed', 1],
+    ['TV Series', 'TV', 'term_type%5B%5D=TV&sort=latest-updated'], ['OVA', 'OVA', 'term_type%5B%5D=OVA&sort=latest-updated'], ['ONA', 'ONA', 'term_type%5B%5D=ONA&sort=latest-updated'],
+    ['Completed', 'Completed', 'status%5B%5D=completed&sort=most-viewed'], ['Upcoming', 'Not Yet Aired', 'status%5B%5D=not-yet-aired&sort=latest-added'],
+    ['Action', 'Action', 'genre%5B%5D=action&sort=most-viewed'], ['Romance', 'Romance', 'genre%5B%5D=romance&sort=most-viewed'], ['Fantasy', 'Fantasy', 'genre%5B%5D=fantasy&sort=most-viewed'], ['Comedy', 'Comedy', 'genre%5B%5D=comedy&sort=most-viewed']
+  ];
+  let FACETS = null;
+  const facets = async () => {
+    if (FACETS) { return FACETS; }
+    FACETS = {};
+    try {
+      const d = BZ.html(await get(LP[0] + '?page=1'));
+      qa(d, 'input[name][value]').forEach(i => {
+        const nmI = i.getAttribute('name'), v = i.getAttribute('value'); if (!nmI || !v || /^(keyword|page)$/.test(nmI)) { return; }
+        let lab = ''; const id = i.getAttribute('id');
+        if (id) { lab = tx(q1(d, 'label[for="' + id + '"]')); }
+        if (!lab && i.parentElement) { lab = tx(i.parentElement); }
+        if (!lab && i.nextElementSibling) { lab = tx(i.nextElementSibling); }
+        lab = lab.toLowerCase(); if (lab && lab.length < 30 && !FACETS[lab]) { FACETS[lab] = { name: nmI, value: v }; }
+      });
+      log('filter labels read: ' + Object.keys(FACETS).length);
+    } catch (e) { log('filter labels: ' + e.message); }
+    return FACETS;
+  };
+  const moreQuery = async r => {
+    const f = (await facets())[String(r[1]).toLowerCase()];
+    if (!f) { return r[2]; }
+    return encodeURIComponent(f.name) + '=' + encodeURIComponent(f.value) + (r[3] ? '' : '&sort=' + (/genre/i.test(f.name) ? 'most-viewed' : 'latest-updated'));
+  };
   /* the list page is /filter on some addresses and /browse on others: use whichever gives cards, and remember it */
   let LP = ['/filter', '/browse'];
   const listCards = async (q, n) => {
@@ -338,12 +368,16 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 7,
+    version: 8,
     base: DEF,
     test: 'naruto',
 
     async home() {
-      const got = await Promise.all(ROWS.map(async r => { try { return { title: r[0], items: await listCards(r[1], 1), next: async n => listCards(r[1], n) }; } catch (e) { log(r[0] + ': ' + e.message); return { title: r[0], items: [] }; } }));
+      const defs = ROWS.map(r => ({ t: r[0], q: async () => r[1] })).concat(MORE.map(r => ({ t: r[0], q: () => moreQuery(r) })));
+      const one = async r => { try { const q = await r.q(); return { title: r.t, items: await wait(listCards(q, 1), 15000, []), next: async n => listCards(q, n) }; } catch (e) { log(r.t + ': ' + e.message); return { title: r.t, items: [] }; } };
+      /* a few at a time: the site refuses a burst of requests */
+      const got = [];
+      for (let i = 0; i < defs.length; i += 6) { (await Promise.all(defs.slice(i, i + 6).map(one))).forEach(x => got.push(x)); }
       const rows = got.filter(r => r.items.length);
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       return { rows };
