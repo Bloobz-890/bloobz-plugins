@@ -105,6 +105,25 @@
     if (vs.length) { return vs.sort((a, b) => b.q - a.q).map(v => ({ name: nm(label), url: signUrl(v.url), type: 'hls', quality: v.q ? v.q + 'p' : 'Auto', headers: sh, subs })); }
     if (/#EXTM3U/.test(r.body)) { return [{ name: nm(label), url: signed, type: 'hls', quality: 'Auto', headers: sh, subs }]; }
     /* our own request was refused: hand the address to the player anyway, it sends its own headers */
+    /* our own request was refused: the app's local helper fetches it with the right headers and signs every quality inside it */
+    try {
+      if (BZ.proxy && BZ.proxy.create) {
+        const U = new URL(signed), origin = U.origin;
+        const px = BZ.proxy.create({ base: origin + '/', headers: { referer, ua: UA, origin: (referer.match(/^https?:\/\/[^/]+/) || [''])[0], extra: { Accept: '*/*' } }, playlist: (pth, b64) => {
+          let text = ''; try { text = C().str(C().b64d(b64)); } catch (e) { return null; }
+          if (!/^\s*#EXTM3U/.test(text) || !/#EXT-X-STREAM-INF|#EXT-X-MEDIA/.test(text)) { return null; }
+          const dir = origin + '/' + String(pth).split('?')[0].replace(/[^/]*$/, '');
+          const fix = u => { try { const sg = signUrl(new URL(u, dir).href); return sg.indexOf(dir) === 0 ? sg.slice(dir.length) : sg; } catch (e) { return u; } };
+          const out = text.split(/\r?\n/).map(l => {
+            const t = l.trim(); if (!t) { return l; }
+            if (t.charAt(0) === '#') { return t.replace(/URI="([^"]+)"/, (m0, u) => 'URI="' + fix(u) + '"'); }
+            return fix(t);
+          }).join('\n');
+          return { bodyB64: C().b64e(C().utf8(out)), contentType: 'application/vnd.apple.mpegurl' };
+        } });
+        if (px && px.url) { log('  playlist goes through the app helper'); return [{ name: nm(label), url: px.url + (U.pathname + U.search).replace(/^\//, ''), type: 'hls', quality: 'Auto', headers: sh, subs }]; }
+      }
+    } catch (e) { log('  helper: ' + e.message); }
     log('  could not read the playlist here, giving it to the player as it is');
     return [{ name: nm(label), url: signed, type: 'hls', quality: 'Auto', headers: sh, subs }];
   };
@@ -299,7 +318,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 4,
+    version: 5,
     base: DEF,
     test: 'naruto',
 
