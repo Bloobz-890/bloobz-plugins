@@ -62,6 +62,13 @@
       const id = path(href); if (seen[id] || href.indexOf(hostOf(DEF).replace(/^www\./, '')) < 0) { return; } seen[id] = 1;
       out.push({ id, title, poster: img(q1(a, 'img')), badge: '' });
     });
+    if (!out.length) {
+      /* the page is not built from article blocks (the layout changed): take every picture link outside the menus */
+      qa(d, 'nav, footer, .menu, #menu, header nav').forEach(e => { try { e.remove(); } catch (x) { /* ignore */ } });
+      const alt = widgetCards(d.body || d);
+      if (alt.length) { log('layout without article blocks, ' + alt.length + ' picture links used'); }
+      return alt;
+    }
     return out;
   };
   const widgetCards = box => {
@@ -577,7 +584,7 @@ const DOM = (() => {
   const lists = {};
   const remote = async (url, keys) => {
     try {
-      if (!lists[url]) { lists[url] = wait(BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
+      if (!lists[url]) { lists[url] = wait(typeof BZ.nat === 'function' ? BZ.nat(url, { method: 'GET', headers: {}, ua: UA }) : BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
       const j = await lists[url]; const out = [];
       keys.forEach(k => { const v = j && j[k]; if (v && /^https?:/.test(v)) { out.push(clean(v)); } });
       return out;
@@ -715,7 +722,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'rareanimes',
     name: 'Rare Toons India',
-    version: 10,
+    version: 11,
     base: DEF,
     test: 'doraemon',
     get settings() { return [{ key: 'slow', label: 'More servers', group: 'Content', title: 'More servers', type: 'choice', options: [{ v: '', label: 'Off (fast)' }, { v: '1', label: 'On (slow, opens a hidden browser)' }] }]; },

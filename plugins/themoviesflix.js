@@ -400,7 +400,7 @@ const DOM = (() => {
   const lists = {};
   const remote = async (url, keys) => {
     try {
-      if (!lists[url]) { lists[url] = wait(BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
+      if (!lists[url]) { lists[url] = wait(typeof BZ.nat === 'function' ? BZ.nat(url, { method: 'GET', headers: {}, ua: UA }) : BZ.get(url, { ua: UA }), 6000, { body: '' }).then(r => JSON.parse(String(r.body || '{}'))).catch(() => ({})); }
       const j = await lists[url]; const out = [];
       keys.forEach(k => { const v = j && j[k]; if (v && /^https?:/.test(v)) { out.push(clean(v)); } });
       return out;
@@ -538,7 +538,7 @@ const DOM = (() => {
   BZ.register(DOM.sections({
     id: 'themoviesflix',
     name: 'TheMoviesFlix',
-    version: 10,
+    version: 11,
     base: FALLBACK[0],
     test: 'avengers',
 

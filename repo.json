@@ -8,7 +8,7 @@
    "name": "Anikoto",
    "description": "Anikoto.cz, SUB and DUB, M3U8",
    "lang": "en",
-   "version": 23,
+   "version": 24,
    "status": "stable",
    "url": "plugins/anikoto.js",
    "category": [
@@ -25,7 +25,7 @@
    "name": "Animexin",
    "description": "Donghua and anime, SUB",
    "lang": "en",
-   "version": 47,
+   "version": 48,
    "status": "beta",
    "url": "plugins/animexin.js",
    "category": [
@@ -43,7 +43,7 @@
    "name": "Donghua Stream",
    "description": "Donghua, multiple subtitles",
    "lang": "en",
-   "version": 12,
+   "version": 13,
    "status": "beta",
    "url": "plugins/donghuastream.js",
    "category": [
@@ -60,7 +60,7 @@
    "name": "HiAnime",
    "description": "Anime with sub and dub",
    "lang": "en",
-   "version": 12,
+   "version": 13,
    "status": "beta",
    "url": "plugins/hianime.js",
    "category": [
@@ -139,7 +139,7 @@
    "name": "Animesalt",
    "description": "Hindi-dubbed anime and cartoons (animesalt.cx)",
    "lang": "hi",
-   "version": 13,
+   "version": 14,
    "status": "beta",
    "url": "plugins/animesalt.js",
    "category": [
@@ -154,7 +154,7 @@
    "name": "AniZone",
    "description": "Anime with English subtitles (anizone.to)",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/anizone.js",
    "category": [
@@ -166,7 +166,7 @@
    "name": "ReAnime",
    "description": "Anime with sub and dub servers (reanime.to)",
    "lang": "en",
-   "version": 27,
+   "version": 28,
    "status": "beta",
    "url": "plugins/reanime.js",
    "category": [
@@ -178,7 +178,7 @@
    "name": "TheMoviesFlix",
    "description": "Hindi and English movies and series, Netflix, Prime and more",
    "lang": "en",
-   "version": 10,
+   "version": 11,
    "status": "beta",
    "url": "plugins/themoviesflix.js",
    "category": [
@@ -191,7 +191,7 @@
    "name": "HiCine",
    "description": "Bollywood and Hollywood movies, web series and anime in dual audio",
    "lang": "hi",
-   "version": 5,
+   "version": 6,
    "status": "beta",
    "url": "plugins/hicine.js",
    "category": [
@@ -204,7 +204,7 @@
    "name": "Movy",
    "description": "Movies and TV shows with audio in many languages",
    "lang": "en",
-   "version": 8,
+   "version": 9,
    "status": "beta",
    "url": "plugins/movy.js",
    "category": [
@@ -217,7 +217,7 @@
    "name": "Anime World India",
    "description": "Hindi, Tamil and Telugu anime and cartoons with many audio tracks",
    "lang": "hi",
-   "version": 21,
+   "version": 22,
    "status": "beta",
    "url": "plugins/animeworldindia.js",
    "category": [
@@ -232,7 +232,7 @@
    "name": "GoTaku",
    "description": "Anime with sub and dub, many shows and movies",
    "lang": "en",
-   "version": 9,
+   "version": 10,
    "status": "beta",
    "url": "plugins/gotaku.js",
    "category": [
@@ -256,7 +256,7 @@
    "name": "MoviesDrive",
    "description": "Hindi dubbed, dual audio and English movies and series in many qualities",
    "lang": "hi",
-   "version": 15,
+   "version": 16,
    "status": "beta",
    "url": "plugins/moviesdrive.js",
    "category": [
@@ -273,7 +273,7 @@
    "name": "Rare Toons India",
    "description": "Hindi-dubbed cartoons and anime: Cartoon Network, Disney XD, Hungama, Pokemon (rareanimes.mov)",
    "lang": "hi",
-   "version": 10,
+   "version": 11,
    "status": "beta",
    "url": "plugins/rareanimes.js",
    "category": [
@@ -288,7 +288,7 @@
    "name": "AnimeKai",
    "description": "Sub and dub anime with several servers and subtitles (animekai.ro)",
    "lang": "en",
-   "version": 12,
+   "version": 13,
    "status": "beta",
    "url": "plugins/animekai.js",
    "category": [
