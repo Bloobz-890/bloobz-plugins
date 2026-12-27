@@ -191,6 +191,46 @@ const DOM = (() => {
     return got;
   };
 
+
+  /* Home rows the person can hide, show or reorder (Settings > Home rows). A row with optional:true starts hidden.
+     DOM.rows.info(id, allTitles, optionalTitles) registers the rows before they are fetched, DOM.rows.shown(id, title) says if one should be fetched. */
+  const RK = 'rows_';
+  const rowInfo = id => { try { const o = JSON.parse(localStorage.getItem(RK + id) || 'null'); return o && o.all ? o : { all: [], opt: [] }; } catch (e) { return { all: [], opt: [] }; } };
+  const rowSave = (id, all, opt) => { try { localStorage.setItem(RK + id, JSON.stringify({ all, opt })); } catch (e) { /* ignore */ } };
+  const rowPref = id => { try { return BZ.pref(id, 'sections', null) || null; } catch (e) { return null; } };
+  const rowHidden = id => { const st = rowPref(id); return st && st.order ? (st.hidden || []) : rowInfo(id).opt; };
+  const rows = {
+    info(id, all, opt) { rowSave(id, all, opt || []); },
+    shown(id, title) { return rowHidden(id).indexOf(title) < 0; }
+  };
+  const sections = (plugin, id) => {
+    const homeIn = plugin.home;
+    if (typeof homeIn === 'function') {
+      plugin.home = async function () {
+        const res = await homeIn.apply(this, arguments);
+        try {
+          if (!res || !Array.isArray(res.rows)) { return res; }
+          const old = rowInfo(id), titles = res.rows.map(r => r.title), opt = res.rows.filter(r => r.optional).map(r => r.title);
+          const all = titles.concat(old.all.filter(t => titles.indexOf(t) < 0)), op2 = opt.concat(old.opt.filter(t => opt.indexOf(t) < 0 && titles.indexOf(t) < 0));
+          rowSave(id, all, op2);
+          const hid = rowHidden(id), st = rowPref(id), ord = (st && st.order) || [];
+          let out = res.rows.filter(r => hid.indexOf(r.title) < 0);
+          if (!out.length) { out = res.rows; }
+          if (ord.length) { out = out.map((r, i) => ({ r, i, k: ord.indexOf(r.title) })).sort((a, b) => (a.k < 0 ? 1e6 + a.i : a.k) - (b.k < 0 ? 1e6 + b.i : b.k)).map(x => x.r); }
+          return Object.assign({}, res, { rows: out });
+        } catch (e) { return res; }
+      };
+    }
+    const d1 = Object.getOwnPropertyDescriptor(plugin, 'settings');
+    const own1 = () => { try { return d1 ? (d1.get ? d1.get.call(plugin) : d1.value) || [] : []; } catch (e) { return []; } };
+    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
+      const l = [].concat(own1()), inf = rowInfo(id);
+      if (inf.all.length > 1 && !l.some(x => x && x.key === 'sections')) { l.push({ key: 'sections', title: 'Home rows (show, hide, reorder)', type: 'sections', group: 'Home', items: inf.all, hiddenDefault: inf.opt }); }
+      return l;
+    } });
+    return plugin;
+  };
+
   const wrap = (plugin, cfg) => {
     const id = cfg.id;
     const cur = cfg.get || (() => plugin.base), put = cfg.set || (u => { plugin.base = u; });
@@ -225,6 +265,7 @@ const DOM = (() => {
         }
       };
     });
+    sections(plugin, id);
     /* a Server list (Auto + every known address) next to the app's own typed Site address */
     const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
     const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
@@ -235,13 +276,13 @@ const DOM = (() => {
     } });
     return plugin;
   };
-  return { wrap, pick, probe, remote };
+  return { wrap, pick, probe, remote, rows, sections };
 })();
 /*DOM-END*/
   BZ.register(DOM.wrap({
     id: 'gotaku',
     name: 'GoTaku',
-    version: 7,
+    version: 8,
     base: SITE0,
     test: 'naruto',
 

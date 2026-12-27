@@ -17,24 +17,24 @@ Plugins are added to the table only after a phone test log with every step OK.
 - The page never shows a human check to the user. If a site asks for one, the app passes it quietly in a hidden browser (`BZ.web` / `BZ.browse`); a plugin that cannot work that way is not added.
 - Shared video hosts live in `lib/extractors.js` (Dailymotion, ok.ru, Rumble, VK, Doodstream, Streamtape, Voe, StreamWish, Filemoon, VidHide, LuluStream, Vidmoly, Emturbovid, Mp4Upload, MixDrop, Uqload, Sendvid, YourUpload). Edit it, then run `python3 build.py` to copy it into every plugin.
 - Plugin format: `PLUGIN_FORMAT.md`.
-| Animexin | v45 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
-| Donghua Stream | v10 | Same site theme as Animexin (donghuastream.org). Servers: Dailymotion, Rumble, Ok.ru. Not yet tested on a phone |
-| HiAnime | v10 | First version (hianime.at). Not yet tested on a phone |
+| Animexin | v46 | Moved from the old repo; Home rows follow the site's list pages. Not yet tested on a phone |
+| Donghua Stream | v11 | Same site theme as Animexin (donghuastream.org). Servers: Dailymotion, Rumble, Ok.ru. Not yet tested on a phone |
+| HiAnime | v11 | First version (hianime.at). Not yet tested on a phone |
 | Anichi | v12 | First version (AllAnime). Not yet tested on a phone; episode links may need more work |
 | MovieBox | v25 | Moved here from the old plugin list, unchanged. Movies and series with Hindi and English dubs |
 | KissKH | v10 | Moved here from the old plugin list, unchanged. K-drama, C-drama and Asian movies, SUB |
-| Animesalt | v11 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
-| Rare Toons India | v8 | Hindi-dubbed cartoons and anime (home rows, search, episodes; PixelDrain and MultiQuality streams) |
-| AnimeKai | v10 | Sub and dub anime, several servers and subtitles |
-| AniZone | v7 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
-| ReAnime | v25 | Plays the FlixCloud download files (sub and dub, hardsub) natively |
-| TheMoviesFlix | v8 | Hindi and English movies and series from the download pages (new, untested) |
-| HiCine | v3 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
-| Movy | v6 | Movies and TV shows with audio in many languages, many servers (new, untested) |
-| Anime World India | v19 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
+| Animesalt | v12 | Moved here from the old plugin list, unchanged. Hindi-dubbed anime and cartoons |
+| Rare Toons India | v9 | Hindi-dubbed cartoons and anime (home rows, search, episodes; PixelDrain and MultiQuality streams) |
+| AnimeKai | v11 | Sub and dub anime, several servers and subtitles |
+| AniZone | v8 | Moved here from the old plugin list, unchanged. Anime with English subtitles |
+| ReAnime | v26 | Plays the FlixCloud download files (sub and dub, hardsub) natively |
+| TheMoviesFlix | v9 | Hindi and English movies and series from the download pages (new, untested) |
+| HiCine | v4 | Bollywood and Hollywood movies and series in dual audio (new, untested) |
+| Movy | v7 | Movies and TV shows with audio in many languages, many servers (new, untested) |
+| Anime World India | v20 | Hindi, Tamil and Telugu anime and cartoons, many audio tracks in one stream (new, untested) |
 | AnimeStream | v3 | Anime in many languages: Sub, Dub, Hardsub and subtitle files (new, untested) |
-| GoTaku | v7 | Anime with hardsub and dub, trending and latest rows (new, untested) |
-| MoviesDrive | v13 | Hindi dubbed, dual audio and English movies and series (new, untested) |
+| GoTaku | v8 | Anime with hardsub and dub, trending and latest rows (new, untested) |
+| MoviesDrive | v14 | Hindi dubbed, dual audio and English movies and series (new, untested) |
 
 ## Featured collections
 

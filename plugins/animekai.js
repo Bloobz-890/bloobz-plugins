@@ -65,14 +65,30 @@
     });
     return out;
   };
-  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Donghua', 'country%5B%5D=china&sort=latest-updated']];
-  /* more rows: the filter values are read from the site's own filter page (label -> name=value), with a guess when that fails */
-  const MORE = [
-    ['Movies', 'Movie', 'type%5B%5D=movie&sort=most-viewed'], ['Currently Airing', 'Releasing', 'status%5B%5D=releasing&sort=latest-updated'],
-    ['Trending', 'Trending', 'sort=trending', 1], ['Most Followed', 'Most followed', 'sort=most-followed', 1],
-    ['TV Series', 'TV', 'type%5B%5D=tv&sort=latest-updated'], ['OVA', 'OVA', 'type%5B%5D=ova&sort=latest-updated'], ['ONA', 'ONA', 'type%5B%5D=ona&sort=latest-updated'],
-    ['Completed', 'Completed', 'status%5B%5D=completed&sort=most-viewed'], ['Upcoming', 'Not Yet Aired', 'status%5B%5D=not-yet-aired&sort=latest-added'],
-    ['Action', 'Action', 'genre%5B%5D=action&sort=most-viewed'], ['Romance', 'Romance', 'genre%5B%5D=romance&sort=most-viewed'], ['Fantasy', 'Fantasy', 'genre%5B%5D=fantasy&sort=most-viewed'], ['Comedy', 'Comedy', 'genre%5B%5D=comedy&sort=most-viewed']
+  /* Home rows. f = names of the site's own filter options (read from its filter page), fb = the address to use if they can't be read,
+     opt = starts hidden (Settings > Home rows), big = a longer first page, base = the plain list this row must differ from */
+  const SORT = { updated: 'Updated date', added: 'Added date', trending: 'Trending', viewed: 'Most viewed', followed: 'Most followed', score: 'Average score', release: 'Release date' };
+  const DEFS = [
+    { t: 'Recent Episodes', f: [SORT.updated], fb: 'sort=latest-updated' },
+    { t: 'Trending', f: [SORT.trending], fb: 'sort=trending' },
+    { t: 'Popular', f: [SORT.viewed], fb: 'sort=most-viewed' },
+    { t: 'Airing Now', f: ['Releasing', SORT.updated], fb: 'status%5B%5D=releasing&sort=latest-updated', base: 'Recent Episodes' },
+    { t: 'New Anime', f: [SORT.added], fb: 'sort=latest-added' },
+    { t: 'New Movies', f: ['Movie', SORT.release], fb: 'type%5B%5D=movie&sort=release-date', big: 1, base: 'Recent Episodes' },
+    { t: 'Trending Movies', f: ['Movie', SORT.trending], fb: 'type%5B%5D=movie&sort=trending', big: 1, base: 'Trending' },
+    { t: 'Popular Movies', f: ['Movie', SORT.viewed], fb: 'type%5B%5D=movie&sort=most-viewed', big: 1, base: 'Popular' },
+    { t: 'Top Rated', f: [SORT.score], fb: 'sort=score' },
+    { t: 'Donghua', q: 'country%5B%5D=china&sort=latest-updated' },
+    { t: 'Most Followed', f: [SORT.followed], fb: 'sort=most-followed', opt: 1 },
+    { t: 'Upcoming', f: ['Not Yet Aired', SORT.added], fb: 'status%5B%5D=not-yet-aired&sort=latest-added', opt: 1, base: 'New Anime' },
+    { t: 'Completed', f: ['Completed', SORT.viewed], fb: 'status%5B%5D=completed&sort=most-viewed', opt: 1, base: 'Popular' },
+    { t: 'TV Series', f: ['TV', SORT.updated], fb: 'type%5B%5D=tv&sort=latest-updated', opt: 1, base: 'Recent Episodes' },
+    { t: 'OVA', f: ['OVA', SORT.updated], fb: 'type%5B%5D=ova&sort=latest-updated', opt: 1, base: 'Recent Episodes' },
+    { t: 'ONA', f: ['ONA', SORT.updated], fb: 'type%5B%5D=ona&sort=latest-updated', opt: 1, base: 'Recent Episodes' },
+    { t: 'Action', f: ['Action', SORT.viewed], fb: 'genre%5B%5D=action&sort=most-viewed', opt: 1, base: 'Popular' },
+    { t: 'Romance', f: ['Romance', SORT.viewed], fb: 'genre%5B%5D=romance&sort=most-viewed', opt: 1, base: 'Popular' },
+    { t: 'Fantasy', f: ['Fantasy', SORT.viewed], fb: 'genre%5B%5D=fantasy&sort=most-viewed', opt: 1, base: 'Popular' },
+    { t: 'Comedy', f: ['Comedy', SORT.viewed], fb: 'genre%5B%5D=comedy&sort=most-viewed', opt: 1, base: 'Popular' }
   ];
   let FACETS = null;
   const facets = async () => {
@@ -92,10 +108,11 @@
     } catch (e) { log('filter labels: ' + e.message); }
     return FACETS;
   };
-  const moreQuery = async r => {
-    const f = (await facets())[String(r[1]).toLowerCase()];
-    if (!f) { return r[2]; }
-    return encodeURIComponent(f.name) + '=' + encodeURIComponent(f.value) + (r[3] ? '' : '&sort=' + (/genre/i.test(f.name) || /^movie$/i.test(r[1]) ? 'most-viewed' : 'latest-updated'));
+  const defQuery = async r => {
+    if (r.q) { return r.q; }
+    const F = await facets(), parts = r.f.map(l => F[String(l).toLowerCase()]);
+    if (parts.every(Boolean)) { return parts.map(x => encodeURIComponent(x.name) + '=' + encodeURIComponent(x.value)).join('&'); }
+    return r.fb;
   };
   /* the list page is /filter on some addresses and /browse on others: use whichever gives cards, and remember it */
   let LP = ['/filter', '/browse'];
@@ -321,6 +338,46 @@ const DOM = (() => {
     return got;
   };
 
+
+  /* Home rows the person can hide, show or reorder (Settings > Home rows). A row with optional:true starts hidden.
+     DOM.rows.info(id, allTitles, optionalTitles) registers the rows before they are fetched, DOM.rows.shown(id, title) says if one should be fetched. */
+  const RK = 'rows_';
+  const rowInfo = id => { try { const o = JSON.parse(localStorage.getItem(RK + id) || 'null'); return o && o.all ? o : { all: [], opt: [] }; } catch (e) { return { all: [], opt: [] }; } };
+  const rowSave = (id, all, opt) => { try { localStorage.setItem(RK + id, JSON.stringify({ all, opt })); } catch (e) { /* ignore */ } };
+  const rowPref = id => { try { return BZ.pref(id, 'sections', null) || null; } catch (e) { return null; } };
+  const rowHidden = id => { const st = rowPref(id); return st && st.order ? (st.hidden || []) : rowInfo(id).opt; };
+  const rows = {
+    info(id, all, opt) { rowSave(id, all, opt || []); },
+    shown(id, title) { return rowHidden(id).indexOf(title) < 0; }
+  };
+  const sections = (plugin, id) => {
+    const homeIn = plugin.home;
+    if (typeof homeIn === 'function') {
+      plugin.home = async function () {
+        const res = await homeIn.apply(this, arguments);
+        try {
+          if (!res || !Array.isArray(res.rows)) { return res; }
+          const old = rowInfo(id), titles = res.rows.map(r => r.title), opt = res.rows.filter(r => r.optional).map(r => r.title);
+          const all = titles.concat(old.all.filter(t => titles.indexOf(t) < 0)), op2 = opt.concat(old.opt.filter(t => opt.indexOf(t) < 0 && titles.indexOf(t) < 0));
+          rowSave(id, all, op2);
+          const hid = rowHidden(id), st = rowPref(id), ord = (st && st.order) || [];
+          let out = res.rows.filter(r => hid.indexOf(r.title) < 0);
+          if (!out.length) { out = res.rows; }
+          if (ord.length) { out = out.map((r, i) => ({ r, i, k: ord.indexOf(r.title) })).sort((a, b) => (a.k < 0 ? 1e6 + a.i : a.k) - (b.k < 0 ? 1e6 + b.i : b.k)).map(x => x.r); }
+          return Object.assign({}, res, { rows: out });
+        } catch (e) { return res; }
+      };
+    }
+    const d1 = Object.getOwnPropertyDescriptor(plugin, 'settings');
+    const own1 = () => { try { return d1 ? (d1.get ? d1.get.call(plugin) : d1.value) || [] : []; } catch (e) { return []; } };
+    Object.defineProperty(plugin, 'settings', { configurable: true, enumerable: true, get() {
+      const l = [].concat(own1()), inf = rowInfo(id);
+      if (inf.all.length > 1 && !l.some(x => x && x.key === 'sections')) { l.push({ key: 'sections', title: 'Home rows (show, hide, reorder)', type: 'sections', group: 'Home', items: inf.all, hiddenDefault: inf.opt }); }
+      return l;
+    } });
+    return plugin;
+  };
+
   const wrap = (plugin, cfg) => {
     const id = cfg.id;
     const cur = cfg.get || (() => plugin.base), put = cfg.set || (u => { plugin.base = u; });
@@ -355,6 +412,7 @@ const DOM = (() => {
         }
       };
     });
+    sections(plugin, id);
     /* a Server list (Auto + every known address) next to the app's own typed Site address */
     const d0 = Object.getOwnPropertyDescriptor(plugin, 'settings');
     const own = () => { try { return d0 ? (d0.get ? d0.get.call(plugin) : d0.value) || [] : []; } catch (e) { return []; } };
@@ -365,23 +423,38 @@ const DOM = (() => {
     } });
     return plugin;
   };
-  return { wrap, pick, probe, remote };
+  return { wrap, pick, probe, remote, rows, sections };
 })();
 /*DOM-END*/
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 10,
+    version: 11,
     base: DEF,
     test: 'naruto',
 
     async home() {
-      const defs = ROWS.map(r => ({ t: r[0], q: async () => r[1] })).concat(MORE.map(r => ({ t: r[0], q: () => moreQuery(r) })));
-      const one = async r => { try { const q = await r.q(); return { title: r.t, items: await wait(listCards(q, 1), 15000, []), next: async n => listCards(q, n) }; } catch (e) { log(r.t + ': ' + e.message); return { title: r.t, items: [] }; } };
+      DOM.rows.info('animekai', DEFS.map(r => r.t), DEFS.filter(r => r.opt).map(r => r.t));
+      const want = DEFS.filter(r => DOM.rows.shown('animekai', r.t));
+      const one = async r => {
+        try {
+          const q = await defQuery(r);
+          let items = await wait(listCards(q, 1), 15000, []);
+          if (r.big && items.length) { const more = await wait(listCards(q, 2), 12000, []); const seen = {}; items = items.concat(more).filter(x => !seen[x.id] && (seen[x.id] = 1)); }
+          return { title: r.t, items, optional: !!r.opt, next: async n => listCards(q, n + (r.big ? 1 : 0)) };
+        } catch (e) { log(r.t + ': ' + e.message); return { title: r.t, items: [] }; }
+      };
       /* a few at a time: the site refuses a burst of requests */
       const got = [];
-      for (let i = 0; i < defs.length; i += 6) { (await Promise.all(defs.slice(i, i + 6).map(one))).forEach(x => got.push(x)); }
-      const rows = got.filter(r => r.items.length);
+      for (let i = 0; i < want.length; i += 5) { (await Promise.all(want.slice(i, i + 5).map(one))).forEach(x => got.push(x)); }
+      /* a filter the site did not understand returns the plain list: leave such a row out instead of showing the wrong things */
+      const key = r => r.items.slice(0, 12).map(x => x.id).join(',');
+      const rows = got.filter(r => {
+        if (!r.items.length) { return false; }
+        const def = DEFS.filter(d => d.t === r.title)[0], ref = def && def.base ? got.filter(x => x.title === def.base)[0] : null;
+        if (ref && ref.items.length && key(ref) === key(r)) { log(r.title + ': the site ignored this filter, row left out'); return false; }
+        return true;
+      });
       log('home rows: ' + rows.map(r => r.title + ' (' + r.items.length + ')').join(', '));
       return { rows };
     },
