@@ -73,6 +73,8 @@ const DOM = (() => {
   const PARK = /domain (is )?for sale|buy this domain|parked|this domain may be for sale|sedo|hugedomains/i;
   const CHAL = /just a moment|challenge-platform|checking your browser|cf-browser-verification/i;
   /* 2 = the real site answered, 1 = alive behind a protection page, 0 = nothing useful */
+  const RICH = {};
+  const central = id => { try { return clean((BZ.domain && BZ.domain(id, '')) || ''); } catch (e) { return ''; } };
   const probe = async (c, valid) => {
     let r = null;
     try {
@@ -84,23 +86,28 @@ const DOM = (() => {
     if (r.status < 200 || r.status >= 300) { log('site ' + c + ' -> ' + r.status); return 0; }
     if (PARK.test(body.slice(0, 4000)) || body.length < 1200) { log('site ' + c + ' -> not the site (' + body.length + ' chars)'); return 0; }
     if (valid && !valid.test(body)) { log('site ' + c + ' -> a different page'); return 0; }
+    RICH[c] = (body.match(/<img\b/gi) || []).length + 3 * (body.match(/<article\b/gi) || []).length;
     log('site ' + c + ' -> ok');
     return 2;
   };
   const SAVE = 'dom2_';
   const saved = id => { try { const o = JSON.parse(localStorage.getItem(SAVE + id) || 'null'); return o && o.u ? o : null; } catch (e) { return null; } };
-  const keep = (id, u) => { try { localStorage.setItem(SAVE + id, JSON.stringify({ u, t: Date.now() })); } catch (e) { /* ignore */ } };
+  const keep = (id, u, c) => { try { localStorage.setItem(SAVE + id, JSON.stringify({ u, c: c || '', t: Date.now() })); } catch (e) { /* ignore */ } };
   const forget = id => { try { localStorage.removeItem(SAVE + id); } catch (e) { /* ignore */ } };
 
   const pick = async (cfg, skip) => {
+    /* the address kept in the repo's domains.json comes first when it answers like the real site */
+    const c0 = central(cfg.id);
+    if (c0 && c0 !== skip && await probe(c0, cfg.valid) === 2) { return c0; }
     const first = [].concat(await remote(FIREBASE, cfg.keys || [cfg.key]), await remote(ADDR, cfg.keys || [cfg.key]));
-    const list = first.concat(cfg.domains || []).map(clean).filter((c, i, l) => c && l.indexOf(c) === i && c !== skip);
+    const list = first.concat(cfg.domains || []).map(clean).filter((c, i, l) => c && l.indexOf(c) === i && c !== skip && c !== c0);
     if (!list.length) { return ''; }
-    const got = await new Promise(res => {
-      let left = list.length, prot = '';
-      list.forEach(c => { probe(c, cfg.valid).then(v => { if (v === 2) { res(c); } else if (v === 1 && !prot) { prot = c; } }, () => { /* next */ }).then(() => { if (--left === 0) { res(prot); } }); });
+    /* the first real answer starts a short wait for the others, then the one with the most content wins (look-alike pages are nearly empty) */
+    return await new Promise(res => {
+      let left = list.length, prot = '', timer = null; const oks = [];
+      const fin = () => { if (timer) { clearTimeout(timer); } if (oks.length) { oks.sort((a, b) => (RICH[b] || 0) - (RICH[a] || 0)); res(oks[0]); } else { res(prot); } };
+      list.forEach(c => { probe(c, cfg.valid).then(v => { if (v === 2) { oks.push(c); if (!timer) { timer = setTimeout(fin, 1200); } } else if (v === 1 && !prot) { prot = c; } }, () => { /* next */ }).then(() => { if (--left === 0) { fin(); } }); });
     });
-    return got;
   };
 
 
@@ -154,10 +161,10 @@ const DOM = (() => {
       if (force) { ready = null; }
       if (!ready) {
         ready = (async () => {
-          const s = saved(id);
-          if (s && !force && Date.now() - s.t < 6 * 3600000) { apply(s.u); return; }
+          const s = saved(id), c1 = central(id);
+          if (s && !force && Date.now() - s.t < 6 * 3600000 && (s.c || '') === c1) { apply(s.u); return; }
           const w = await pick(cfg, force ? cur() : '');
-          if (w) { apply(w); keep(id, w); } else if (s) { apply(s.u); } else { log('no address answered, keeping ' + cur()); }
+          if (w) { apply(w); keep(id, w, c1); } else if (s) { apply(s.u); } else { log('no address answered, keeping ' + cur()); }
         })().catch(e => { log('address check: ' + e.message); });
       }
       return ready;
@@ -202,7 +209,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'reanime',
     name: 'ReAnime',
-    version: 28,
+    version: 29,
     base: BASE,
 
     async api(path, extra) {
