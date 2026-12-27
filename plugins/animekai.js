@@ -63,11 +63,12 @@
     });
     return out;
   };
-  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Movies', 'term_type%5B%5D=Movie&sort=most-viewed'], ['Currently Airing', 'status%5B%5D=currently-airing&sort=latest-updated'], ['Donghua', 'country%5B%5D=china&sort=latest-updated']];
+  const ROWS = [['Recently Updated', 'sort=latest-updated'], ['Newly Added', 'sort=latest-added'], ['Most Viewed', 'sort=most-viewed'], ['Top Rated', 'sort=score'], ['Donghua', 'country%5B%5D=china&sort=latest-updated']];
   /* more rows: the filter values are read from the site's own filter page (label -> name=value), with a guess when that fails */
   const MORE = [
+    ['Movies', 'Movie', 'type%5B%5D=movie&sort=most-viewed'], ['Currently Airing', 'Releasing', 'status%5B%5D=releasing&sort=latest-updated'],
     ['Trending', 'Trending', 'sort=trending', 1], ['Most Followed', 'Most followed', 'sort=most-followed', 1],
-    ['TV Series', 'TV', 'term_type%5B%5D=TV&sort=latest-updated'], ['OVA', 'OVA', 'term_type%5B%5D=OVA&sort=latest-updated'], ['ONA', 'ONA', 'term_type%5B%5D=ONA&sort=latest-updated'],
+    ['TV Series', 'TV', 'type%5B%5D=tv&sort=latest-updated'], ['OVA', 'OVA', 'type%5B%5D=ova&sort=latest-updated'], ['ONA', 'ONA', 'type%5B%5D=ona&sort=latest-updated'],
     ['Completed', 'Completed', 'status%5B%5D=completed&sort=most-viewed'], ['Upcoming', 'Not Yet Aired', 'status%5B%5D=not-yet-aired&sort=latest-added'],
     ['Action', 'Action', 'genre%5B%5D=action&sort=most-viewed'], ['Romance', 'Romance', 'genre%5B%5D=romance&sort=most-viewed'], ['Fantasy', 'Fantasy', 'genre%5B%5D=fantasy&sort=most-viewed'], ['Comedy', 'Comedy', 'genre%5B%5D=comedy&sort=most-viewed']
   ];
@@ -92,7 +93,7 @@
   const moreQuery = async r => {
     const f = (await facets())[String(r[1]).toLowerCase()];
     if (!f) { return r[2]; }
-    return encodeURIComponent(f.name) + '=' + encodeURIComponent(f.value) + (r[3] ? '' : '&sort=' + (/genre/i.test(f.name) ? 'most-viewed' : 'latest-updated'));
+    return encodeURIComponent(f.name) + '=' + encodeURIComponent(f.value) + (r[3] ? '' : '&sort=' + (/genre/i.test(f.name) || /^movie$/i.test(r[1]) ? 'most-viewed' : 'latest-updated'));
   };
   /* the list page is /filter on some addresses and /browse on others: use whichever gives cards, and remember it */
   let LP = ['/filter', '/browse'];
@@ -368,7 +369,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 8,
+    version: 9,
     base: DEF,
     test: 'naruto',
 
