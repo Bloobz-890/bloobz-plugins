@@ -3,6 +3,8 @@
    Not tested against the live site yet: it writes what it sees to a log, read it by searching "log" inside AnimeKai. */
 (() => {
   let DEF = 'https://animekai.ro';
+  /* an earlier version remembered animekai.be, whose pages are laid out differently: forget it */
+  try { if (/animekai\.be/.test(localStorage.getItem('dom2_animekai') || '')) { localStorage.removeItem('dom2_animekai'); } } catch (e) { /* ignore */ }
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const tx = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
   const q1 = (d, s) => { try { return d.querySelector(s); } catch (e) { return null; } };
@@ -369,7 +371,7 @@ const DOM = (() => {
   BZ.register(DOM.wrap({
     id: 'animekai',
     name: 'AnimeKai',
-    version: 9,
+    version: 10,
     base: DEF,
     test: 'naruto',
 
@@ -409,7 +411,7 @@ const DOM = (() => {
         eps.push({ id: path(href) + '#' + (sub ? 1 : 0) + (dub ? 1 : 0), number: n, title: nameT || 'Episode ' + n });
       });
       log('details: ' + title + ', ' + eps.length + ' episodes');
-      if (!title || !eps.length) { log('details shape: ' + html.length + ' chars, d-title=' + (t ? 'yes' : 'no') + ', eplist links=' + qa(d, '.eplist a').length); }
+      if (!title || !eps.length) { log('details shape: ' + html.length + ' chars, d-title=' + (t ? 'yes' : 'no') + ', eplist links=' + qa(d, '.eplist a').length + ', h1=' + tx(q1(d, 'h1')).slice(0, 40) + ', eplist html ' + (((q1(d, '.eplist') || {}).outerHTML) || 'none').replace(/\s+/g, ' ').slice(0, 260) + ', scripts ' + qa(d, 'script[src]').map(x => (x.getAttribute('src') || '').slice(-30)).slice(0, 4).join(' ')); }
       return { title, poster, description, genres, episodes: eps };
     },
 
@@ -453,5 +455,5 @@ const DOM = (() => {
       if (!out.length) { throw new Error('No playable link was found. Search "log" in AnimeKai and send the log.'); }
       return out;
     }
-  }, { id: 'animekai', key: 'animekai', domains: ['https://animekai.ro', 'https://animekai.to', 'https://animekai.bz', 'https://animekai.cc', 'https://animekai.be'], valid: /aitem/, get: () => DEF, set: u => { DEF = u; } }));
+  }, { id: 'animekai', key: 'animekai', domains: ['https://animekai.ro', 'https://animekai.to', 'https://animekai.bz', 'https://animekai.cc'], valid: /aitem/, get: () => DEF, set: u => { DEF = u; } }));
 })();
