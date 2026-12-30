@@ -751,7 +751,7 @@ const DOM = (() => {
 BZ.register(DOM.wrap({
   id: 'animexin',
   name: 'Animexin',
-  version: 49,
+  version: 50,
   base: 'https://animexin.dev',
   test: 'oriental martial academy',
 
@@ -876,13 +876,19 @@ BZ.register(DOM.wrap({
 
   async details(id) {
     let d = await this.get(id), eps = this.eplist(d);
+    BZ.log('details id: ' + id + ', series list on page: ' + eps.length + ', title tag: ' + (d.querySelector('h1.entry-title') ? 'yes' : 'NO (this is not a show page)'));
     if (!eps.length) {
       /* home cards often point at an episode page: go to its series page */
       const cand = [];
+      /* a show link without /anime/ in it can answer with the home page: the show page lives under /anime/ */
+      if (!/^\/anime\//.test(String(id))) {
+        const slug = String(id).replace(/^\/+|\/+$/g, '');
+        if (slug && slug.indexOf('/') < 0) { cand.push('/anime/' + slug + '/'); const sg = slug.replace(/-(?:episode|ep)-\d+.*$/i, ''); if (sg !== slug) { cand.push('/anime/' + sg + '/'); } }
+      }
       d.querySelectorAll('.nvsc a[href], .ts-breadcrumb a[href*="/anime/"], a[itemprop="item"][href*="/anime/"], .infox a[href*="/anime/"], .det a[href*="/anime/"]').forEach(a => cand.push(new URL(a.getAttribute('href'), this.base).pathname));
       const m = String(id).match(/\/([^/]+?)-(?:episode|ep)-\d+/i);
       if (m) { cand.push('/anime/' + m[1] + '/'); }
-      for (const c of cand.filter((x, i) => x && x !== id && cand.indexOf(x) === i).slice(0, 3)) {
+      for (const c of cand.filter((x, i) => x && x !== id && cand.indexOf(x) === i).slice(0, 4)) {
         try { const d2 = await this.get(c), e2 = this.eplist(d2); if (e2.length) { d = d2; eps = e2; BZ.log('series page: ' + c); break; } } catch (e) {}
       }
     }
