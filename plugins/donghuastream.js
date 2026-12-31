@@ -751,9 +751,10 @@ const DOM = (() => {
 BZ.register(DOM.wrap({
   id: 'donghuastream',
   name: 'Donghua Stream',
-  version: 15,
+  version: 16,
   base: 'https://donghuastream.org',
   test: 'martial universe',
+  alts: ['https://donghuastream.org', 'https://donghuastream.com'],
 
   /* pages from the hidden browser can arrive with every space turned into '+': undo that so tags and classes work */
   fix(b) { b = String(b || ''); return /<[a-z][a-z0-9]*\+[a-z-]+=/i.test(b) ? b.replace(/\+/g, ' ') : b; },
@@ -763,6 +764,23 @@ BZ.register(DOM.wrap({
     if (r.status < 200 || r.status >= 300) { throw new Error('Site answered ' + r.status + (r.status === 403 || r.status === 503 ? ' (blocked by Cloudflare)' : '')); }
     BZ.log('page ' + r.status + ', ' + String(r.body || '').length + ' chars, plus-fix ' + (this.fix(r.body) !== String(r.body || '')) + ', title: ' + ((String(r.body || '').match(/<title[^>]*>([^<]*)/i) || [])[1] || '-').trim().slice(0, 60));
     return BZ.html(this.fix(r.body));
+  },
+
+  /* a page of a show or an episode has a title; when this address answers with the home page, ask the other addresses of the site */
+  async getGood(path) {
+    const d = await this.get(path);
+    if (d.querySelector('h1.entry-title')) { return d; }
+    const alts = (this.alts || []).filter(b => b && b !== this.base);
+    for (const b of alts) {
+      try {
+        const r = await BZ.get(BZ.abs(path, b), { referer: b + '/' });
+        if (r.status < 200 || r.status >= 300) { continue; }
+        const d2 = BZ.html(this.fix(r.body));
+        BZ.log('other address ' + b + ': ' + (d2.querySelector('h1.entry-title') ? 'show page found' : 'home page again'));
+        if (d2.querySelector('h1.entry-title')) { return d2; }
+      } catch (e) { BZ.log('other address ' + b + ': ' + e.message); }
+    }
+    return d;
   },
 
   /* JSON may arrive wrapped in an HTML page (browser view of a JSON url); unwrap it and show a snippet if it is still not JSON */
@@ -875,7 +893,7 @@ BZ.register(DOM.wrap({
   eplist(d) { return EX.eplist(d, this.base); },
 
   async details(id) {
-    let d = await this.get(id), eps = this.eplist(d);
+    let d = await this.getGood(id), eps = this.eplist(d);
     BZ.log('details id: ' + id + ', series list on page: ' + eps.length + ', title tag: ' + (d.querySelector('h1.entry-title') ? 'yes' : 'NO (this is not a show page)'));
     if (!eps.length) {
       /* home cards often point at an episode page: go to its series page */
@@ -889,7 +907,7 @@ BZ.register(DOM.wrap({
       const m = String(id).match(/\/([^/]+?)-(?:episode|ep)-\d+/i);
       if (m) { cand.push('/anime/' + m[1] + '/'); }
       for (const c of cand.filter((x, i) => x && x !== id && cand.indexOf(x) === i).slice(0, 4)) {
-        try { const d2 = await this.get(c), e2 = this.eplist(d2); if (e2.length) { d = d2; eps = e2; BZ.log('series page: ' + c); break; } } catch (e) {}
+        try { const d2 = await this.getGood(c), e2 = this.eplist(d2); if (e2.length) { d = d2; eps = e2; BZ.log('series page: ' + c); break; } } catch (e) {}
       }
     }
     const txt = s => { const e = d.querySelector(s); return e ? e.textContent.trim() : ''; };
@@ -908,7 +926,7 @@ BZ.register(DOM.wrap({
 
 
   async streams(id) {
-    const d = await this.get(id);
+    const d = await this.getGood(id);
     const items = [];
     d.querySelectorAll('select.mirror option, option[data-index]').forEach(o => {
       const v = (o.getAttribute('value') || '').trim(); if (!v) { return; }
